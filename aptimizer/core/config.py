@@ -73,7 +73,8 @@ class Config:
     theme: str = "dark"     # dark — тактильная, light — монохромная
     auto_update: bool = True   # ставить новые версии при запуске
     update_tried: str = ""      # версию, которую уже пробовали ставить сами, не пробуем снова (без зацикливания)
-    menu_hidden: bool = False  # боковое меню скрыто
+    menu_hidden: bool = True   # боковое меню скрыто (включается в настройках)
+    menu_v: int = 0         # 1 — у прежних настроек меню уже спрятано по новому умолчанию
     home_order: dict = field(default_factory=dict)   # {"items": значки и папки главной}
     wallpaper: str = ""                             # обои главной: "" — самолёт
     dock: list = field(default_factory=lambda: ["home", "clean", "apache", "updates", "monitor", "game", "chat", "settings"])
@@ -107,6 +108,8 @@ class Config:
                 pass
         if cfg.lang_v < 1 or cfg.lang not in ("en", "ru", "uk"):
             cfg.lang, cfg.lang_v = "en", 1
+        if cfg.menu_v < 1:
+            cfg.menu_hidden, cfg.menu_v = True, 1
         if not cfg.user_dir or not Path(cfg.user_dir).is_dir():
             found = paths.find_user_dirs()
             # по умолчанию предпочитаем «чистую» папку DCS, иначе первую найденную

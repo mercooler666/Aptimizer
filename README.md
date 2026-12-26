@@ -19,6 +19,10 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.12
+
+- **No side menu by default:** turn it on in Settings or with Ctrl+B.
+
 ## New in 0.9.11
 
 - **Home screen widgets:** press and hold an empty spot to add weather, clock, calendar or PC load; drag them, resize by the lower right corner.

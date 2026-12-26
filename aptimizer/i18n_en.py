@@ -1204,3 +1204,11 @@ EN.update({
 
 EN.update({'Придумал и сделал Aldo_Apache_7734': 'Designed and made by Aldo_Apache_7734'})
 
+EN.update({
+    'Папка для своих скриншотов': 'Folder for your screenshots',
+    'Что нового:': 'What’s new:',
+    'Наведите на мод, чтобы увидеть миниатюру, нажмите — описание, скриншоты и установка.': 'Hover a mod for a thumbnail, click for the description, screenshots and install.',
+})
+
+EN.update({'Боковое меню (Ctrl+B)': 'Side menu (Ctrl+B)'})
+
