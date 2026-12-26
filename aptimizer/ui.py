@@ -886,7 +886,9 @@ HOME = (("clean", "clean", "Очистка", "Кеши, скриншоты, по
 FOLDERS = {
     "mods": ("Моды", (("modlist", "mods", "Все моды", "Установленные и библиотека", "#e8813a"),
                       ("phone_f15", "phone", "iPhone F-15C", "Складной телефон в кабине", "#2f9bea"),
-                      ("phone_mig29", "phone", "MiG-29A Fulcrum", "Складной телефон в кабине", "#d9545f"))),
+                      ("phone_mig29", "phone", "MiG-29A Fulcrum", "Складной телефон в кабине", "#d9545f"),
+                      ("lights_f15", "bulb", "Гирлянда F-15C", "Новогодние огни", "#3fae72"),
+                      ("lights_c130", "bulb", "Гирлянда C-130J", "Новогодние огни", "#e5a532"))),
     "hangar": ("Ангар", (("controls", "controls", "Управление", "Экспорт и импорт биндов", "#3fae72"),
                         ("presets", "presets", "Пресеты", "Настройки графики", "#8b6fe0"),
                         ("dlss", "dlss", "DLSS", "Версии DLL и пресет", "#76b900"),
@@ -929,6 +931,7 @@ class MainWindow(QWidget):
         root.addLayout(self._top_bar())
 
         self.pages = {"clean": CleanPage(self.cfg), "modlist": ModsPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
+                      "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "controls": ControlsPage(self.cfg),
                       "presets": PresetsPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
                       "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg)}

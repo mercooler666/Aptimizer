@@ -249,6 +249,54 @@ class ModManager:
             d.rmdir()
             tmp.rename(d)
 
+    # ---------- выключение мода, положенного вручную ----------
+    def owners(self, folder: Path) -> tuple[set, bool]:
+        """Какие моды библиотеки положили файлы в папку: ({(цель, имя)}, все ли файлы папки их)."""
+        found, known = set(), set()
+        prefix = os.path.normcase(str(folder)) + os.sep
+        for target in TARGETS:
+            root = self.root(target)
+            for item in self.state[target]["files"].values() if root else ():
+                path = os.path.normcase(str(root / item["rel"]))
+                if path.startswith(prefix):
+                    known.add(path)
+                    found.add((target, item["stack"][-1]["mod"]))
+        whole = bool(known) and all(os.path.normcase(str(p)) in known for p in folder.rglob("*") if p.is_file())
+        return found, whole
+
+    def stow(self, folder: Path) -> str:
+        """Переносит мод из Saved Games\\Mods в папку хранения; из библиотеки его можно включить обратно."""
+        root = self.root("user")
+        if root is None:
+            raise ModError(f"Не задана папка «{TARGETS['user']}» (см. Настройки)")
+        if self.source("user") is None:
+            self.cfg.src_user = str(root.parent / "Aptimizer_Mods_Storage")
+            self.cfg.save()
+        mods, lib = root / "Mods", self.lib("user")
+        if lib.resolve() == mods.resolve() or mods.resolve() in lib.resolve().parents:
+            raise ModError("Папка хранения не должна находиться внутри Mods.")
+        rel = folder.relative_to(mods)
+        dest = lib / folder.name
+        if dest.exists():
+            raise ModError(f"Мод «{folder.name}» уже есть в папке хранения")
+        inner = rel if len(rel.parts) > 1 and rel.parts[0].lower() in MOD_SUBDIRS else Path("Mods") / rel
+        target = dest / inner
+        try:
+            target.parent.mkdir(parents=True)
+            if folder.drive.lower() == target.drive.lower():
+                folder.rename(target)                       # мгновенно и целиком
+            else:
+                shutil.copytree(folder, target)
+        except OSError as e:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise ModError(f"Не удалось переместить мод: {e}") from None
+        if folder.exists():                                 # другой диск: копия готова, убираем оригинал
+            try:
+                shutil.rmtree(folder)
+            except OSError as e:
+                raise ModError(f"Копия сохранена в папке хранения, но оригинал удалён не полностью: {e}") from None
+        return folder.name
+
     def delete_mod(self, target: str, name: str) -> None:
         if name in self.state[target]["enabled"]:
             raise ModError("Сначала выключите мод")

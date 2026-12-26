@@ -78,9 +78,13 @@ def installed(user: Path) -> list[str]:
     return [k for k, m in MODS.items() if m.plane in planes and (user / FOLDER / "Shapes" / f"{m.shape}.edm").is_file()]
 
 
-def version(user: Path) -> str:
-    found = re.search(r'\bversion\s*=\s*"([^"]+)"', _read(user / FOLDER / "entry.lua"))
+def entry_version(entry: Path) -> str:
+    found = re.search(r'\bversion\s*=\s*"([^"]+)"', _read(entry))
     return found.group(1) if found else ""
+
+
+def version(user: Path, key: str = "") -> str:
+    return entry_version(user / FOLDER / "entry.lua")
 
 
 def has_legacy(user: Path) -> bool:

@@ -555,3 +555,30 @@ EN.update({
 })
 
 EN.update({'Обновить мод': 'Update mod'})
+
+# ---- гирлянды и выключение модов
+EN.update({
+    'Гирлянда F-15C': 'F-15C lights',
+    'Гирлянда C-130J': 'C-130J lights',
+    'Новогодние огни': 'Christmas lights',
+    'Новогодняя гирлянда — F-15C': 'Christmas lights — F-15C',
+    'Новогодняя гирлянда — C-130J': 'Christmas lights — C-130J',
+    'Огни на внешней модели F-15C. На скриншотах — более ранняя версия гирлянды.': 'Lights on the F-15C outside model. The screenshots show an earlier build of the garland.',
+    'Огни на внешней модели C-130J-30.': 'Lights on the C-130J-30 outside model.',
+    'Разноцветные лампочки и провод по кромкам крыльев, оперения, фюзеляжа и носа.': 'Multicolour bulbs and wire along the wings, tail, fuselage and nose.',
+    'Ctrl+Shift+G — включить и выключить гирлянду.': 'Ctrl+Shift+G — garland on and off.',
+    'Ctrl+Shift+Y — режим: быстрые переливы, медленные, мигание, ровный свет.': 'Ctrl+Shift+Y — mode: fast shimmer, slow shimmer, blink, steady.',
+    'L — лампа в кабине следует за подсветкой кабины.': 'L — the cabin lamp follows the cockpit illumination.',
+    'Модели собираются из файлов вашей DCS; сами файлы игры не меняются.': 'The models are built from your own DCS files; the game files stay untouched.',
+    'На серверах с проверкой целостности может не работать. Другие игроки видят огни, только если мод стоит и у них.': 'May not work on servers with integrity checks. Other players see the lights only if they have the mod too.',
+    'Гирлянда по всему самолёту, горит постоянно: ни клавиш, ни скриптов.': 'Garland all over the aircraft, always lit: no keys, no scripts.',
+    'Нужно около 600 МБ свободного места, установка занимает до нескольких минут.': 'Needs about 600 MB of free space; installing can take a few minutes.',
+    'DCS обновила модель самолёта: удалите мод или поставьте новую версию.': 'DCS has updated the aircraft model: remove the mod or install a new version.',
+    'Мод будет собран из файлов DCS и установлен в {path}. Продолжить?': 'The mod will be built from your DCS files and installed to {path}. Continue?',
+    'Папка игры не найдена — укажите её в Настройках.': 'Game folder not found — set it in Settings.',
+    'Этот самолёт не установлен в DCS.': 'This aircraft is not installed in DCS.',
+    'Модель самолёта в DCS не совпадает с той, для которой сделан мод. Нужна новая версия мода.': 'The aircraft model in DCS differs from the one this mod was made for. A new mod version is needed.',
+    'Выключить': 'Disable',
+    'Убрать из игры в папку хранения; вернуть можно во вкладке «Библиотека модов».': 'Move out of the game into mod storage; bring it back on the “Mod library” tab.',
+    'Папка хранения не должна находиться внутри Mods.': 'The storage folder must not be inside Mods.',
+})

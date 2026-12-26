@@ -1,7 +1,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import mymods
+from .core import lights, mymods
 from .core.config import backup_dir
 from .logo import ASSETS
 from PySide6.QtGui import QPixmap
@@ -17,12 +17,29 @@ FEATURES = (
     "GAME: шашки против бота и SKY GATES.",
     "CAM: камера заднего вида (экспериментальная). COM на телефоне пока недоступен.",
 )
-# ключ мода -> (название, подпись, картинки, примечание)
+F15_LIGHTS = (
+    "Разноцветные лампочки и провод по кромкам крыльев, оперения, фюзеляжа и носа.",
+    "Ctrl+Shift+G — включить и выключить гирлянду.",
+    "Ctrl+Shift+Y — режим: быстрые переливы, медленные, мигание, ровный свет.",
+    "L — лампа в кабине следует за подсветкой кабины.",
+    "Модели собираются из файлов вашей DCS; сами файлы игры не меняются.",
+    "На серверах с проверкой целостности может не работать. Другие игроки видят огни, только если мод стоит и у них.",
+)
+C130_LIGHTS = (
+    "Гирлянда по всему самолёту, горит постоянно: ни клавиш, ни скриптов.",
+    "Модели собираются из файлов вашей DCS; сами файлы игры не меняются.",
+    "Нужно около 600 МБ свободного места, установка занимает до нескольких минут.",
+    "На серверах с проверкой целостности может не работать. Другие игроки видят огни, только если мод стоит и у них.",
+)
+# ключ мода -> (название, подпись, картинки, пункты)
 PAGES = {
     "f15": ("iPhone Duo — F-15C", "Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.",
-            ("phone_f15.jpg", "phone_f15_2.jpg"), "CALL TOWER на F-15C не проверен."),
+            ("phone_f15.jpg", "phone_f15_2.jpg"), (*FEATURES, "CALL TOWER на F-15C не проверен.")),
     "mig29": ("iPhone Duo — MiG-29A Fulcrum (FF)", "Складной iPhone в кабине MiG-29A Fulcrum (Full Fidelity). Правый клик или Ctrl+Shift+F — разложить.",
-              ("phone_mig29.jpg",), "CALL TOWER выбирает канал башни на радиостанции Р-862 и открывает радиоменю."),
+              ("phone_mig29.jpg",), (*FEATURES, "CALL TOWER выбирает канал башни на радиостанции Р-862 и открывает радиоменю.")),
+    "lights_f15": ("Новогодняя гирлянда — F-15C", "Огни на внешней модели F-15C. На скриншотах — более ранняя версия гирлянды.",
+                   ("lights_f15.jpg", "lights_f15_2.jpg"), F15_LIGHTS),
+    "lights_c130": ("Новогодняя гирлянда — C-130J", "Огни на внешней модели C-130J-30.", ("lights_c130.jpg",), C130_LIGHTS),
 }
 
 
@@ -30,9 +47,10 @@ class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
         self.cfg, self.key = cfg, key
+        self.api = lights if key in lights.MODS else mymods
         self.latest: mymods.Latest | None = None
         self.busy = False
-        title, sub, images, note = PAGES[key]
+        title, sub, images, features = PAGES[key]
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 20, 28, 20)
         v.setSpacing(10)
@@ -47,7 +65,7 @@ class MyModPage(QWidget):
             row.addWidget(pic)
         row.addStretch()
         lay.insertLayout(lay.count() - 1, row)
-        for text in (*FEATURES, note):
+        for text in features:
             lay.insertWidget(lay.count() - 1, label("• " + tr(text), wrap=True))
         v.addWidget(sa, 1)
         self.status = label("", "muted", True)
@@ -59,7 +77,7 @@ class MyModPage(QWidget):
         self.delete = QPushButton("Удалить с ПК")
         self.delete.clicked.connect(self.remove)
         page = QPushButton("Страница на GitHub ↗")
-        page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(mymods.PAGE_URL)))
+        page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.api.PAGE_URL)))
         h.addWidget(self.go)
         h.addWidget(self.delete)
         h.addStretch()
@@ -76,12 +94,12 @@ class MyModPage(QWidget):
         def done(res, err):
             self.latest = res
             self.render(str(err) if err else "")
-        run_async(mymods.latest, done)
+        run_async(self.api.latest, done)
 
     def render(self, error=""):
         user = self.cfg.user
-        have = bool(user) and self.key in mymods.installed(user)
-        ver = mymods.version(user) if have else ""
+        have = bool(user) and self.key in self.api.installed(user)
+        ver = self.api.version(user, self.key) if have else ""
         new = self.latest.version if self.latest else ""
         if self.busy:
             text = tr("Выполняется…")
@@ -95,6 +113,8 @@ class MyModPage(QWidget):
                 text += " · " + tr(error)
             if self.key == "f15" and mymods.has_legacy(user):
                 text += "\n" + tr("Найдена старая версия F15C_Apache_Iphone.")
+            if have and self.api is lights and lights.stale(user, self.cfg.game, self.key):
+                text += "\n" + tr("DCS обновила модель самолёта: удалите мод или поставьте новую версию.")
         self.status.setText(text)
         if not have:
             self.go.setText(tr("Установить"))
@@ -118,6 +138,13 @@ class MyModPage(QWidget):
 
     def install(self):
         user, rel = self.cfg.user, self.latest
+        backups = backup_dir("settings") / "mymods"
+        if self.api is lights:
+            if ask(self, tr("Мод будет собран из файлов DCS и установлен в {path}. Продолжить?").format(
+                    path=user / "Mods" / "tech" / lights.MODS[self.key].folder)):
+                game = self.cfg.game
+                self._run(lambda: lights.install(user, game, self.key, rel, backups), "Мод установлен.")
+            return
         legacy = self.key == "f15" and mymods.has_legacy(user)
         text = tr("Мод будет установлен в {path}. В Scripts\\Export.lua может добавиться одна строка (копия файла сохраняется). Продолжить?").format(
             path=user / mymods.FOLDER)
@@ -125,16 +152,15 @@ class MyModPage(QWidget):
             text += "\n\n" + tr("Старая папка F15C_Apache_Iphone будет перемещена в Корзину, ваши картинки и видео из scrn перенесутся в новый мод.")
         if not ask(self, text):
             return
-        backups = backup_dir("settings") / "mymods"
         self._run(lambda: mymods.install(user, self.key, rel, backups, replace_legacy=legacy), "Мод установлен.")
 
     def remove(self):
         user = self.cfg.user
-        last = mymods.installed(user) == [self.key]
+        last = self.api is mymods and mymods.installed(user) == [self.key]
         text = tr("Удалить мод с компьютера?")
         if last:
             text += "\n\n" + tr("Папка мода вместе с вашими картинками и видео будет перемещена в Корзину.")
         if not ask(self, text):
             return
         backups = backup_dir("settings") / "mymods"
-        self._run(lambda: mymods.remove(user, self.key, backups), "Мод удалён.")
+        self._run(lambda: self.api.remove(user, self.key, backups), "Мод удалён.")

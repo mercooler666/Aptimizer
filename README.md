@@ -28,12 +28,15 @@ Clean shader caches · manage mods · back up your controls · swap DLSS · find
 ### 🧩 Mods
 - Shows what is installed in `Saved Games` and in the game folder, with sizes.
 - OVGME-style mod manager: enabling copies the files and backs up the originals, disabling rolls them back.
+- Disable a mod you dropped into `Saved Games\DCS\Mods` by hand: it moves to mod storage and can be switched back on from the library.
 
 ### 📱 My mods
 - **iPhone Duo (Fold)** for the F-15C and the MiG-29A Fulcrum (FF): a page with screenshots and features for each.
 - Install, update and remove straight from the [mod's GitHub releases](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS).
 
 <img src="docs/mods.png" alt="iPhone Duo page">
+
+- **Christmas lights** for the F-15C and C-130J from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS), built from your own game files.
 
 ### ✈️ Hangar
 - **Controls** — export and import key bindings as one archive, with automatic backups.

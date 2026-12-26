@@ -137,7 +137,43 @@ class InstalledView(QWidget):
         op = QPushButton("Открыть")
         op.clicked.connect(lambda _=False, p=m.path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(p))))
         h.addWidget(op)
+        if m.location == "saved" or m.location == "library" or os.path.normcase(str(m.path)) in managed:
+            off = QPushButton("Выключить")
+            off.setToolTip("Убрать из игры в папку хранения; вернуть можно во вкладке «Библиотека модов».")
+            off.clicked.connect(lambda _=False, m=m: self.turn_off(m))
+            h.addWidget(off)
         return row
+
+    def turn_off(self, m: installed.Installed):
+        if cleaner.dcs_running():
+            warn(self, "DCS запущен — закройте игру, чтобы не повредить файлы.")
+            return
+        mm = ModManager(self.cfg)
+        if m.location == "library":
+            owners, whole = {("game", m.name)}, True
+        else:
+            owners, whole = mm.owners(m.path)
+        if owners and not whole:
+            names = ", ".join(sorted(n for _, n in owners))
+            warn(self, f"В этой папке есть файлы модов из библиотеки: {names}.\nСначала выключите их во вкладке «Библиотека модов».")
+            return
+        if not ask(self, f"Выключить мод «{m.name}»?\nОн будет убран из игры и сохранён в папке хранения. "
+                         "Файлы мода вне этой папки (ливреи, скрипты) останутся на месте."):
+            return
+
+        def work():
+            if not owners:
+                return mm.stow(m.path)
+            for target, name in owners:
+                mm.disable(target, name)
+
+        def done(_res, err):
+            self.setEnabled(True)
+            self.reload()
+            if err:
+                warn(self, str(err))
+        self.setEnabled(False)
+        run_async(work, done)
 
 
 class ModRow(QFrame):
@@ -296,7 +332,7 @@ class LibraryView(QWidget):
         run_async(lambda: (mm.enable if on else mm.disable)(tgt, name), done)
 
     def delete(self, name):
-        if ask(self, f"Удалить «{name}» из библиотеки?\n(Установленные файлы в игре это не затрагивает.)"):
+        if ask(self, f"Удалить «{name}» из библиотеки?\n(Установленные файлы в игре это не затрагивает. Если мод сейчас выключен, это может быть его единственная копия.)"):
             try:
                 self.mm.delete_mod(self.target, name)
             except ModError as e:
