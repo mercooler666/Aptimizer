@@ -1,7 +1,11 @@
 """Вкладка «Моды»: сетка приложений и страница Apache mods с массовой установкой и удалением."""
 from __future__ import annotations
 
-from . import tiles
+from . import theme, thumbs, tiles
+from PySide6.QtCore import Property, QPointF, QPropertyAnimation
+from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import QAbstractButton, QGridLayout
+
 from .core import cinecam, hangar, lights, mymods, smoke, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
@@ -91,6 +95,105 @@ def apply(cfg: Config, key: str, on: bool) -> None:
         mymods.install(user, k, mymods.latest(), backups) if on else mymods.remove(user, k, backups)
 
 
+class ModCard(QAbstractButton):
+    """Плитка мода: значок, а при наведении (или фокусе с клавиатуры) — миниатюра."""
+
+    def __init__(self, key: str, glyph: str, name: str, state: str, have: bool):
+        super().__init__()
+        self.glyph, self.name, self.state, self.have = glyph, name, state, have
+        self.picture, self.caption = thumbs.local(key)
+        self._hover = 0.0
+        self.setFixedHeight(168)
+        self.setMinimumWidth(150)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName(f"{name}: {state}")
+        self.box = QCheckBox("")
+        self.box.setParent(self)
+        self.box.setAccessibleName(name)
+        self.box.move(12, 12)
+        self.anim = QPropertyAnimation(self, b"hover", self)
+        self.anim.setDuration(220)
+
+    def set_picture(self, pm: QPixmap):
+        if not pm.isNull():
+            self.picture, self.caption = pm, ""
+            self.update()
+
+    def _get(self) -> float:
+        return self._hover
+
+    def _set(self, value: float):
+        self._hover = value
+        self.update()
+
+    hover = Property(float, _get, _set)
+
+    def _fade(self, to: float):
+        self.anim.stop()
+        self.anim.setStartValue(self._hover)
+        self.anim.setEndValue(to)
+        self.anim.start()
+
+    def enterEvent(self, e):
+        self._fade(1.0)
+
+    def leaveEvent(self, e):
+        self._fade(0.0)
+
+    def focusInEvent(self, e):
+        self._fade(1.0)
+        super().focusInEvent(e)
+
+    def focusOutEvent(self, e):
+        self._fade(0.0)
+        super().focusOutEvent(e)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        path = QPainterPath()
+        path.addRoundedRect(r, 16, 16)
+        ink = QColor(theme.C["strong"])
+        fill = QColor(ink)
+        fill.setAlpha(14 + int(12 * self._hover))
+        p.fillPath(path, fill)
+        icon = tiles.icon_pixmap(self.glyph, 62, False, self.devicePixelRatioF())
+        p.setOpacity(1 - self._hover)
+        p.drawPixmap(QPointF((self.width() - 62) / 2, 30), icon)
+        if self._hover > 0 and not self.picture.isNull():
+            p.save()
+            p.setClipPath(path)
+            p.setOpacity(self._hover)
+            zoom = 1.08 - 0.08 * self._hover
+            scale = max(r.width() / self.picture.width(), r.height() / self.picture.height()) * zoom
+            w, h = self.picture.width() * scale, self.picture.height() * scale
+            p.drawPixmap(QRectF(r.center().x() - w / 2, r.center().y() - h / 2, w, h), self.picture, QRectF(self.picture.rect()))
+            shade = QLinearGradient(0, r.bottom() - 90, 0, r.bottom())
+            shade.setColorAt(0, QColor(0, 0, 0, 0))
+            shade.setColorAt(1, QColor(0, 0, 0, 230))
+            p.fillRect(r, shade)
+            p.restore()
+        p.setOpacity(1)
+        over = self._hover > 0.5 and not self.picture.isNull()
+        f = self.font()
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor("white") if over else ink)
+        p.drawText(QRectF(10, self.height() - 62, self.width() - 20, 34), Qt.AlignCenter | Qt.TextWordWrap, self.name)
+        f.setBold(False)
+        f.setPointSizeF(max(7.0, f.pointSizeF() - 1))
+        p.setFont(f)
+        p.setPen(QColor(theme.C["ok"]) if self.have else QColor(220, 220, 220) if over else QColor(theme.C["muted"]))
+        note = tr(self.caption) if over and self.caption else self.state
+        p.drawText(QRectF(10, self.height() - 28, self.width() - 20, 18), Qt.AlignCenter, note)
+        edge = QColor(ink)
+        edge.setAlpha(200 if self.box.isChecked() else 40 + int(80 * self._hover))
+        p.setPen(QPen(edge, 2 if self.box.isChecked() or self.hasFocus() else 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(path)
+
+
 class ApachePage(QWidget):
     opened = Signal(str, object)
 
@@ -98,11 +201,12 @@ class ApachePage(QWidget):
         super().__init__()
         self.cfg, self.busy = cfg, False
         self.boxes: dict[str, QCheckBox] = {}
+        self.cards, self.columns, self.asked = {}, 0, False
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 24, 28, 24)
         v.setSpacing(10)
         v.addWidget(label("Apache mods", "title"))
-        v.addWidget(label("Мои моды и моды других авторов. Отметьте несколько, чтобы установить или удалить их за один раз.", "muted", True))
+        v.addWidget(label("Наведите на мод, чтобы увидеть миниатюру, нажмите — чтобы открыть. Галочками отмечают несколько модов сразу.", "muted", True))
         h = QHBoxLayout()
         self.all = QCheckBox("Выбрать все")
         self.all.clicked.connect(lambda on: [b.setChecked(on) for b in self.boxes.values()])
@@ -134,32 +238,42 @@ class ApachePage(QWidget):
 
     def reload(self):
         clear_layout(self.lay)
-        self.boxes = {}
+        self.boxes, self.cards = {}, {}
+        holder = QWidget()
+        self.grid = QGridLayout(holder)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(12)
         for key, glyph, name in MINE:
             have = installed(self.cfg, key)
-            row = QFrame()
-            row.setObjectName("row")
-            h = QHBoxLayout(row)
-            h.setContentsMargins(14, 6, 14, 6)
-            box = QCheckBox()
-            box.toggled.connect(self.count)
-            self.boxes[key] = box
-            h.addWidget(box)
-            mark = _QLabel()
-            mark.setPixmap(tiles.icon_pixmap(glyph, 34, False, self.devicePixelRatioF()))
-            h.addWidget(mark)
-            txt = QVBoxLayout()
-            txt.setSpacing(0)
-            txt.addWidget(QLabel(name))
             ver = version(self.cfg, key) if have else ""
             state = (tr("Установлен: v{v}").format(v=ver) if ver else tr("Установлен")) if have else tr("Не установлен")
-            txt.addWidget(label(state, "desc"))
-            h.addLayout(txt, 1)
-            go = QPushButton("Открыть")
-            go.clicked.connect(lambda _=False, k=key, b=go: self.opened.emit(k, b))
-            h.addWidget(go)
-            self.lay.insertWidget(self.lay.count() - 1, row)
+            card = ModCard(key, glyph, tr(name), state, have)
+            card.box.toggled.connect(self.count)
+            card.clicked.connect(lambda _=False, k=key, c=card: self.opened.emit(k, c))
+            self.boxes[key], self.cards[key] = card.box, card
+        self.lay.insertWidget(0, holder)
+        self.columns = 0
+        self.arrange()
         self.count()
+        if "sonicboom" in self.cards and not self.asked:       # картинку берём из репозитория автора
+            self.asked = True
+            run_async(thumbs.sonicboom, self.got_picture)
+
+    def got_picture(self, path, _err):
+        if path and "sonicboom" in self.cards:
+            self.cards["sonicboom"].set_picture(QPixmap(str(path)))
+
+    def arrange(self):
+        columns = max(2, min(5, (self.sa.viewport().width() + 12) // 180))
+        if columns != self.columns:
+            self.columns = columns
+            for i, card in enumerate(self.cards.values()):
+                self.grid.addWidget(card, i // columns, i % columns)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if getattr(self, "cards", None):
+            self.arrange()
 
     def picked(self, on: bool) -> list[str]:
         """Отмеченные: ставить можно любой (повторная установка обновляет), удалять — только стоящий."""

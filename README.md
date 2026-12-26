@@ -40,7 +40,7 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 - OVGME-style library: enabling copies the files and backs up the originals, disabling rolls them back.
 
 ### 📱 Apache mods
-Install, update and remove one or several at once.
+A grid of mods: hover one to see its thumbnail, click to open it, tick several to install, update or remove them at once. Thumbnails marked "illustration" are drawings, not game screenshots.
 
 - **iPhone Duo (Fold)** for the F-15C and the MiG-29A from [iPhone-Duo-Fold-for-DCS](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS). The rear camera does not work yet; some pictures on the mod page are preview renders.
 - **Christmas lights** for the F-15C and C-130J from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS).
@@ -64,7 +64,7 @@ Install, update and remove one or several at once.
 - **System** — VR software, active OpenXR runtime, Windows gaming settings and hardware.
 - **Integrity check** — an estimate from signs of changed files. It is not the real check: only a server gives the answer.
 - **DCS repair** — removes only what it can identify (its own changes, files listed by a mod's manifest, ReShade); everything else goes to the Steam or DCS updater file verification.
-- **Monitoring** — live rings for CPU, GPU, VRAM, memory, temperature and disk.
+- **Monitoring** — a cyberpunk-style board: CPU cores, GPU clocks, power and temperature, memory, network, all drives and system details.
 - **AI assistant** — chat about DCS; it proposes changes to graphics settings, cameras and mods, and applies them only after you confirm.
 - **AI analysis** — optional tuning advice from Google Gemini, any OpenAI-compatible API (OpenRouter, Groq, Ollama, LM Studio…) or your own console agent.
 

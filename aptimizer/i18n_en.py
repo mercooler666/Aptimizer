@@ -951,3 +951,26 @@ EN.update({
     'Чат': 'Chat',
 })
 
+EN.update({
+    'Наведите на мод, чтобы увидеть миниатюру, нажмите — чтобы открыть. Галочками отмечают несколько модов сразу.': 'Hover a mod to see its thumbnail, click to open it. Tick several to handle them at once.',
+    'иллюстрация': 'illustration',
+    'Считываю датчики…': 'Reading sensors…',
+    'Сеть': 'Network',
+    'Диски': 'Storage',
+    'Частота': 'Clock',
+    'Ядра / потоки': 'Cores / threads',
+    'Ядро': 'Core',
+    'Мощность': 'Power',
+    'Вентилятор': 'Fan',
+    'Драйвер': 'Driver',
+    'Принято с запуска ПК': 'Received since boot',
+    'Отправлено': 'Sent',
+    'Плата': 'Board',
+    'Мониторы': 'Displays',
+    'Работает': 'Uptime',
+    'Процессов': 'Processes',
+    'Память DCS': 'DCS memory',
+    'DCS закрыт': 'DCS closed',
+    'Больше всего памяти': 'Top memory users',
+})
+
