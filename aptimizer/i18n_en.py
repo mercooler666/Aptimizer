@@ -1140,3 +1140,30 @@ EN.update({
     'Сохранено. Установленная камера старая и новых клавиш не читает: обновите её в «Обновления» и перезапустите DCS.': 'Saved. The installed camera is old and does not read the new keys: update it in Updates and restart DCS.',
 })
 
+EN.update({
+    'Зимний режим: снежинки и сугробы': 'Winter mode: snowflakes and snow piles',
+    'Виджет погоды на главном экране': 'Weather widget on the home screen',
+    'Город определяется по вашему IP-адресу: для этого он уходит на ipwho.is, а прогноз берётся с open-meteo.com.': 'Your city is found from your IP address: it is sent to ipwho.is, and the forecast comes from open-meteo.com.',
+    'Щелчок — обновить, правая кнопка — убрать виджет.': 'Click to refresh, right click to remove the widget.',
+    'Виджет погоды': 'Weather widget',
+    'Погода': 'Weather',
+    'Нет связи, щёлкните': 'No connection, click',
+    'Загружаю…': 'Loading…',
+    'Ощущается {t}°': 'Feels like {t}°',
+    'м/с': 'm/s',
+    'Ясно': 'Clear',
+    'Переменная облачность': 'Partly cloudy',
+    'Пасмурно': 'Overcast',
+    'Туман': 'Fog',
+    'Дождь': 'Rain',
+    'Снег': 'Snow',
+    'Гроза': 'Thunderstorm',
+})
+
+EN.update({
+    'Моды автора': 'Author’s mods',
+    'Нажмите на мод, чтобы установить или убрать его.': 'Click a mod to install or remove it.',
+    'Убрать': 'Remove',
+    'В архиве есть недопустимый путь.': 'The archive contains a forbidden path.',
+})
+

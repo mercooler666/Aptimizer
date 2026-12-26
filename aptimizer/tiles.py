@@ -1,6 +1,8 @@
 """Стеклянные иконки-сквирклы (суперэллипсы): фон-линза, блики, кромка и белый объёмный знак."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import math
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
@@ -30,8 +32,9 @@ def _white(a: int) -> QColor:
 
 
 # ---------------------------------------------------------------- знаки (сетка 24x24)
-def _glyph(p: QPainter, key: str) -> None:
-    ink, hole = p.brush(), QColor(30, 30, 34)
+def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
+    ink = p.brush()
+    white = QColor(ink.color())       # штрихи того же цвета, что и заливка
 
     def poly(*xy, color=None):
         path = QPainterPath(QPointF(xy[0], xy[1]))
@@ -51,7 +54,7 @@ def _glyph(p: QPainter, key: str) -> None:
         p.fillPath(path, color or ink)
 
     def line(x1, y1, x2, y2, w=2.0, color=None):
-        p.strokePath(_seg(x1, y1, x2, y2), QPen(color or QColor(255, 255, 255), w, Qt.SolidLine, Qt.RoundCap))
+        p.strokePath(_seg(x1, y1, x2, y2), QPen(color or white, w, Qt.SolidLine, Qt.RoundCap))
 
     if key == "trash":
         box(4, 5.4, 16, 2.6, 1.2)
@@ -80,7 +83,7 @@ def _glyph(p: QPainter, key: str) -> None:
     elif key == "library":          # слои
         poly(12, 2.8, 21.5, 8, 12, 13.2, 2.5, 8)
         for y in (12.2, 16.2):
-            p.strokePath(_chain(3, y, 12, y + 5, 21, y), QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.strokePath(_chain(3, y, 12, y + 5, 21, y), QPen(white, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     elif key == "apache":           # вертолёт
         line(3, 4.6, 19, 4.6, 1.6)
         line(11, 5, 11, 8, 2)
@@ -125,25 +128,25 @@ def _glyph(p: QPainter, key: str) -> None:
         arc = QPainterPath()
         arc.arcMoveTo(QRectF(3.5, 3.5, 17, 17), 225)
         arc.arcTo(QRectF(3.5, 3.5, 17, 17), 225, -270)
-        p.strokePath(arc, QPen(QColor(255, 255, 255), 3, Qt.SolidLine, Qt.RoundCap))
+        p.strokePath(arc, QPen(white, 3, Qt.SolidLine, Qt.RoundCap))
         line(12, 12, 16.2, 8, 2.2)
         dot(12, 12, 2.4)
     elif key == "dev":              # код в камере
         for pts in ((8, 6, 2.8, 12, 8, 18), (16, 6, 21.2, 12, 16, 18)):
-            p.strokePath(_chain(*pts), QPen(QColor(255, 255, 255), 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.strokePath(_chain(*pts), QPen(white, 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         dot(12, 12, 2.8)
     elif key == "repair":           # гаечный ключ
-        p.strokePath(_chain(7, 17, 13.5, 10.5), QPen(QColor(255, 255, 255), 3.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.strokePath(_chain(7, 17, 13.5, 10.5), QPen(white, 3.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.strokePath(_chain(18.6, 6.4, 16, 9, 15, 8, 17.6, 5.4, 14, 5, 12, 8, 13, 11, 16, 12, 19, 10, 18.6, 6.4),
-                     QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                     QPen(white, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     elif key == "chat":             # облачко с точками
         p.strokePath(_chain(4, 5.5, 20, 5.5, 20, 15.5, 11, 15.5, 7, 19.5, 7, 15.5, 4, 15.5, 4, 5.5),
-                     QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                     QPen(white, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         for x in (8.5, 12, 15.5):
             dot(x, 10.5, 1.3)
     elif key == "reshade":          # круг, наполовину залитый
         p.strokePath(_chain(12, 4, 17.5, 6.5, 20, 12, 17.5, 17.5, 12, 20, 6.5, 17.5, 4, 12, 6.5, 6.5, 12, 4),
-                     QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                     QPen(white, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         for y, r in ((8, 1.8), (12, 2.6), (16, 1.8)):
             dot(14.5, y, r)
     elif key == "gamepad":
@@ -170,13 +173,13 @@ def _glyph(p: QPainter, key: str) -> None:
     elif key == "bolt":
         poly(13.5, 2, 4.5, 13.8, 11, 13.8, 10, 22, 19.5, 9.8, 13, 9.8)
     elif key == "trouble":
-        p.strokePath(_circle(10, 10, 6.6), QPen(QColor(255, 255, 255), 2.6))
+        p.strokePath(_circle(10, 10, 6.6), QPen(white, 2.6))
         line(15, 15, 20.5, 20.5, 3.6)
         line(7.5, 10, 12.5, 10, 2)
         line(10, 7.5, 10, 12.5, 2)
     elif key == "pulse":
         p.strokePath(_chain(2.5, 13, 7, 13, 9.5, 5, 14, 20, 16.5, 13, 21.5, 13),
-                     QPen(QColor(255, 255, 255), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                     QPen(white, 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     elif key == "download":
         line(12, 4, 12, 15, 2.6)
         line(7.5, 11, 12, 15.5, 2.6)
@@ -190,7 +193,7 @@ def _glyph(p: QPainter, key: str) -> None:
         dot(12, 12, 2.8, QColor(52, 52, 58))
     elif key == "house":
         roof = _chain(3.5, 11.5, 12, 4, 20.5, 11.5)
-        p.strokePath(roof, QPen(QColor(255, 255, 255), 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.strokePath(roof, QPen(white, 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         line(6.5, 11.5, 6.5, 20, 2.6)
         line(17.5, 11.5, 17.5, 20, 2.6)
         line(6.5, 20, 17.5, 20, 2.6)
@@ -198,7 +201,7 @@ def _glyph(p: QPainter, key: str) -> None:
         line(5, 6, 5, 18, 2.8)
         line(12, 6, 12, 18, 2.8)
         line(5, 12, 12, 12, 2.8)
-        p.strokePath(_chain(14.5, 6, 16, 18, 17.8, 11, 19.6, 18, 21, 6), QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.strokePath(_chain(14.5, 6, 16, 18, 17.8, 11, 19.6, 18, 21, 6), QPen(white, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     elif key == "brain":
         for x, y, r in ((8.6, 8, 4.4), (15.4, 8, 4.4), (6.8, 13.6, 4.2), (17.2, 13.6, 4.2), (9.6, 17, 3.8), (14.4, 17, 3.8)):
             dot(x, y, r)
@@ -224,8 +227,41 @@ def _circle(x, y, r) -> QPainterPath:
     return path
 
 
-def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float) -> QPixmap:
-    key = (glyph, size, hot, ratio)
+# цвет значка: верх и низ градиента, как у значков iOS
+TINTS = {
+    "blue": ("#409cff", "#0a5be0"), "green": ("#5ee07a", "#17a34a"), "orange": ("#ffb020", "#ff7a00"),
+    "red": ("#ff6b5e", "#e8362b"), "purple": ("#c468f5", "#7a2fd0"), "teal": ("#5ad2ee", "#0090c0"),
+    "gray": ("#a8abb3", "#5f626b"), "indigo": ("#6a74e8", "#3a3aa8"), "pink": ("#ff6a9a", "#e0245e"),
+}
+GLYPH_TINT = {"trash": "red", "download": "blue", "gear": "gray", "house": "blue", "hw": "purple", "brain": "pink",
+              "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
+              "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
+              "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",
+              "folder": "teal", "code": "indigo", "sliders": "gray", "vr": "purple", "smoke": "teal", "sound": "pink"}
+_ORDER = ("blue", "green", "orange", "purple", "teal", "indigo", "pink", "red")
+
+
+def tint(glyph: str) -> tuple[QColor, QColor]:
+    name = GLYPH_TINT.get(glyph) or _ORDER[sum(map(ord, glyph)) % len(_ORDER)]
+    return tuple(QColor(c) for c in TINTS[name])
+
+
+# значки из набора iOSIconPack, если он лежит в assets (в публичной сборке его нет)
+PACK_DIR = Path(__file__).parent / "assets" / "iosicons"
+PACK = {"gear": "settings", "photo": "photos", "video": "camera", "camera": "camera", "chat": "messages",
+        "saved": "files", "pulse": "health", "download": "appstore"}
+
+
+def _packed(glyph: str, dark: bool) -> QPixmap | None:
+    name = PACK.get(glyph)
+    pm = QPixmap(str(PACK_DIR / f"ios18{'dark' if dark else ''}_{name}.png")) if name else QPixmap()
+    return None if pm.isNull() else pm
+
+
+def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float, dark: bool | None = None) -> QPixmap:
+    """Значок в стиле iOS: в светлой теме цветная плитка и белый знак, в тёмной — тёмная плитка и цветной знак."""
+    dark = theme.NAME == "dark" if dark is None else dark
+    key = (glyph, size, hot, ratio, dark)
     if key in _cache:
         return _cache[key]
     pad = 8
@@ -236,45 +272,49 @@ def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float) -> QPixmap:
     p.setRenderHint(QPainter.Antialiasing)
     r = QRectF(pad, pad, size, size)
     shape = squircle(r)
-    for i in range(6, 0, -1):                                          # матовое свечение по краю
-        p.strokePath(shape, QPen(_white((9 if hot else 4)), i * 2.2))
-    body = QLinearGradient(r.topLeft(), r.bottomRight())
-    body.setColorAt(0, QColor(112, 112, 118) if hot else QColor(84, 84, 90))
-    body.setColorAt(0.45, QColor(38, 38, 42))
-    body.setColorAt(1, QColor(20, 20, 23))
+    for i in range(4, 0, -1):                                          # мягкая тень под плиткой
+        p.strokePath(shape.translated(0, 1.5), QPen(QColor(0, 0, 0, 14), i * 1.8))
+    art = _packed(glyph, dark)
+    if art is not None:
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.save()
+        p.setClipPath(shape)
+        p.drawPixmap(r, art, QRectF(art.rect()))
+        if hot:
+            p.fillRect(r, _white(30))
+        p.restore()
+        p.strokePath(shape, QPen(_white(36 if dark else 60), 1))
+        p.end()
+        _cache[key] = pm
+        return pm
+    top, bottom = tint(glyph)
+    body = QLinearGradient(0, r.top(), 0, r.bottom())
+    body.setColorAt(0, QColor("#3a3a3f") if dark else top)
+    body.setColorAt(1, QColor("#161618") if dark else bottom)
     p.fillPath(shape, body)
-    p.save()
-    p.setClipPath(shape)
-    top = QLinearGradient(0, r.top(), 0, r.top() + size * 0.52)          # выпуклый блик
-    top.setColorAt(0, _white(150 if hot else 108))
-    top.setColorAt(1, _white(6))
-    gloss = QPainterPath()
-    gloss.addEllipse(QRectF(r.left() - size * 0.22, r.top() - size * 0.62, size * 1.44, size * 1.1))
-    p.fillPath(gloss, top)
-    glow = QRadialGradient(QPointF(r.center().x(), r.bottom() + size * 0.08), size * 0.62)   # каустика снизу
-    glow.setColorAt(0, _white(110 if hot else 72))
-    glow.setColorAt(1, _white(0))
-    p.fillRect(r, glow)
-    p.restore()
-    rim = QLinearGradient(r.topLeft(), r.bottomRight())
-    for stop, a in ((0, 235), (0.3, 60), (0.68, 35), (1, 170)):
-        rim.setColorAt(stop, _white(a))
-    p.strokePath(shape, QPen(rim, 1.5))
-    k = size * 0.54 / 24
+    if hot:
+        p.fillPath(shape, _white(30))
+    p.strokePath(shape, QPen(_white(36 if dark else 60), 1))
+    k = size * 0.58 / 24
     p.translate(r.center().x() - 12 * k, r.center().y() - 12 * k)
     p.scale(k, k)
     p.setPen(Qt.NoPen)
-    p.save()                                                             # тень знака внутри стекла
-    p.translate(0.5, 1.1)
-    p.setOpacity(0.35)
-    p.setBrush(QColor(0, 0, 0))
-    _glyph(p, glyph)
-    p.restore()
-    fill = QLinearGradient(0, 2, 0, 22)
-    fill.setColorAt(0, QColor(255, 255, 255))
-    fill.setColorAt(1, QColor(198, 200, 206))
-    p.setBrush(fill)
-    _glyph(p, glyph)
+    if dark:
+        sign = QLinearGradient(0, 2, 0, 22)
+        sign.setColorAt(0, top)
+        sign.setColorAt(1, bottom)
+        p.setBrush(sign)
+        hole = QColor("#27272b")
+    else:
+        p.setBrush(QColor(255, 255, 255))
+        hole = QColor((top.red() + bottom.red()) // 2, (top.green() + bottom.green()) // 2, (top.blue() + bottom.blue()) // 2)
+    # штрихам нужен сплошной цвет, а не градиент
+    brush = p.brush()
+    if dark:
+        p.setBrush(top)
+        brush = p.brush()
+    p.setBrush(brush)
+    _glyph(p, glyph, hole)
     p.end()
     _cache[key] = pm
     return pm

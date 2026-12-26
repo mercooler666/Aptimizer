@@ -25,6 +25,8 @@ from .ui_dlss import DlssPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
 from .ui_updates import UpdatesPage
+from .weather_widget import WeatherWidget
+from .winter import Winter
 from .ui_hangar import HangarModPage
 from .ui_liveries import LiveriesPage
 from .ui_extra import BoomPage, SmokePage
@@ -281,6 +283,7 @@ class SettingsPage(QWidget):
     changed = Signal()
     language = Signal(str)
     look = Signal()          # сменили обои
+    extras = Signal()        # зима и виджет погоды
 
     def __init__(self, cfg: Config):
         super().__init__()
@@ -315,6 +318,15 @@ class SettingsPage(QWidget):
         self.game = self._path_row(v, "Папка игры (DCSWorld)", "game_dir", paths.find_game_dirs())
         self.store = self._path_row(v, "Хранилище модов и ливрей (внутри как Saved Games\\DCS)", "storage_dir", [])
         self.src_g = self._path_row(v, "Источник модов для CoreMods (папка игры)", "src_game", [])
+        winter = QCheckBox("Зимний режим: снежинки и сугробы")
+        winter.setChecked(cfg.winter)
+        winter.toggled.connect(lambda on: (setattr(cfg, "winter", on), cfg.save(), self.extras.emit()))
+        v.addWidget(winter)
+        self.weather_box = QCheckBox("Виджет погоды на главном экране")
+        self.weather_box.setChecked(cfg.weather_widget)
+        self.weather_box.toggled.connect(lambda on: (setattr(cfg, "weather_widget", on), cfg.save(), self.extras.emit()))
+        v.addWidget(self.weather_box)
+        v.addWidget(label("Город определяется по вашему IP-адресу: для этого он уходит на ipwho.is, а прогноз берётся с open-meteo.com.", "muted", True))
         auto = QCheckBox("Обновлять Aptimizer при запуске")
         auto.setChecked(cfg.auto_update)
         auto.toggled.connect(lambda on: (setattr(cfg, "auto_update", on), cfg.save()))
@@ -1110,7 +1122,14 @@ class MainWindow(QWidget):
         self.lights = chrome.TrafficLights(self)
         self.visitor = Visitor(self)
         self.island = Island(self)
+        self.winter = Winter(self)
+        self.winter.caps = [self.title, self.dock]        # шапки снега
+        self.weather = WeatherWidget(self.home, self.cfg.lang)
+        self.weather.move(10, 62)
+        self.weather.removed.connect(lambda: self.pages["settings"].weather_box.setChecked(False))
+        self.pages["settings"].extras.connect(self.apply_extras)
         self.island.opened.connect(self.go)
+        QTimer.singleShot(0, self.apply_extras)
         self.island.fix.connect(lambda: self.go("repair" if self.ic_state in ("warn", "bad") else "ic"))
         self.island.theme_toggled.connect(lambda: self.theme_buttons["light" if theme.NAME == "dark" else "dark"].click())
         self.ic_state = "unknown"
@@ -1221,10 +1240,18 @@ class MainWindow(QWidget):
         self.visitor.place()
         self.toast.place()
         self.island.place()
+        if self.winter.on:
+            self.winter.place()
+        self.raise_overlays()
+
+    def apply_extras(self):
+        self.winter.set_on(self.cfg.winter)
+        if self.weather.isHidden() == self.cfg.weather_widget:
+            self.weather.set_on(self.cfg.weather_widget)
         self.raise_overlays()
 
     def raise_overlays(self):
-        for widget in (self.title, self.toast, self.visitor, self.lights, self.island):
+        for widget in (self.title, self.toast, self.visitor, self.winter, self.lights, self.island):
             widget.raise_()
 
     def show_ic(self, state):
@@ -1336,6 +1363,7 @@ class MainWindow(QWidget):
         self.dcs.setText(("● DCS запущен" if r else "○ DCS закрыт"))
         self.dcs.setStyleSheet(f"color: {theme.C['strong' if r else 'muted']};")
         self.home.calm = self.visitor.calm = r
+        self.winter.calm = self.home.calm                  # снег замирает, пока запущена DCS
         self.tick_clock()
 
     def tick_clock(self):

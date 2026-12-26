@@ -99,6 +99,12 @@ class Dock(QWidget):
             menu.addAction(tr("Открепить из Dock"), lambda: self.toggle(key))
             menu.exec(e.globalPos())
 
+    def glass_rect(self) -> QRectF:
+        icons = self.layout_icons()
+        if not icons:
+            return QRectF(self.rect())
+        return QRectF(icons[0][1].left() - 12, HEIGHT - 66, icons[-1][1].right() - icons[0][1].left() + 24, 64)
+
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)

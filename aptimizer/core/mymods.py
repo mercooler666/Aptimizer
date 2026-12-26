@@ -213,6 +213,11 @@ def install(user: Path, key: str, rel: Latest, backups: Path, replace_legacy: bo
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(data)
         _write(user / PLACEMENTS, _placements(entries))
+    own = Path(__file__).parents[1] / "assets" / "iosicons" / "phone"       # свои значки поверх выпущенных, если положены
+    for icon in own.glob("app_*.tga"):
+        dest = user / FOLDER / "Cockpit" / "Scripts" / "Tablet" / "tex" / icon.name
+        if dest.is_file():
+            shutil.copy2(icon, dest)
     for k in targets:
         _add_export(user, MODS[k].export, backup)
     if key == "f15" and has_legacy(user):

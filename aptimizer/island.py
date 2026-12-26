@@ -49,7 +49,7 @@ class Island(QWidget):
                                    ("gear", "Настройки", lambda: self.opened.emit("settings")),
                                    ("spark", "Сменить тему", self.theme_toggled.emit)):
             b = self._button("", "#2c2c2e", 38)
-            pm = tiles.icon_pixmap(glyph, 34, False, 2.0)
+            pm = tiles.icon_pixmap(glyph, 34, False, 2.0, True)
             b.setIcon(QIcon(pm.copy(14, 14, pm.width() - 28, pm.height() - 28)))      # без полей свечения
             b.setIconSize(QSize(30, 30))
             b.setToolTip(tr(tip))
