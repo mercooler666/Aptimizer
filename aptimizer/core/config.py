@@ -79,6 +79,7 @@ class Config:
     dock: list = field(default_factory=lambda: ["home", "clean", "apache", "updates", "monitor", "game", "chat", "settings"])
     winter: bool = True                             # снег и сугробы поверх окна
     weather_widget: bool = False                    # виджет погоды на главной (город по IP)
+    widgets: list = field(default_factory=list)     # виджеты главной: тип, место, размер
     dock_updates: bool = False      # значок «Обновления» уже добавлен в прежний Dock
     lang_v: int = 0         # 1 — язык по умолчанию уже переведён на английский
     ai_provider: str = "gemini"

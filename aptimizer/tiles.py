@@ -59,7 +59,20 @@ def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
     def line(x1, y1, x2, y2, w=2.0, color=None):
         p.strokePath(_seg(x1, y1, x2, y2), QPen(color or white, w, Qt.SolidLine, Qt.RoundCap))
 
-    if key == "trash":
+    if key == "gator":                                     # морда аллигатора и подпись 69
+        poly(2, 9.5, 6, 6, 11, 7.5, 22, 8.5, 22, 11, 4, 11.5)
+        for x in (8, 11, 14, 17, 20):
+            poly(x - 1.3, 11.2, x, 13.2, x + 1.3, 11.1)
+        dot(6.6, 7.6, 1.9)
+        dot(6.6, 7.6, 0.8, hole)
+        dot(20, 9.4, 0.6, hole)
+        text = QPainterPath()
+        f = QFont("Segoe UI")
+        f.setPixelSize(9)
+        f.setBold(True)
+        text.addText(QPointF(7, 21.5), f, "69")
+        p.fillPath(text, ink)
+    elif key == "trash":
         box(4, 5.4, 16, 2.6, 1.2)
         box(9, 2.8, 6, 3, 1.2)
         poly(6, 9.3, 18, 9.3, 17, 21, 7, 21)
@@ -240,7 +253,7 @@ GLYPH_TINT = {"trash": "red", "download": "blue", "gear": "gray", "house": "blue
               "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
               "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
               "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",
-              "folder": "teal", "code": "indigo", "sliders": "gray", "vr": "purple", "smoke": "teal", "sound": "pink"}
+              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "smoke": "teal", "sound": "pink"}
 _ORDER = ("blue", "green", "orange", "purple", "teal", "indigo", "pink", "red")
 
 

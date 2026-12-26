@@ -1170,3 +1170,37 @@ EN.update({
     'В архиве есть недопустимый путь.': 'The archive contains a forbidden path.',
 })
 
+EN.update({
+    'Маленький': 'Small',
+    'Средний': 'Medium',
+    'Большой': 'Large',
+    'Убрать виджет': 'Remove widget',
+    'Добавить виджет': 'Add widget',
+    'Часы': 'Clock',
+    'Календарь': 'Calendar',
+    'Нагрузка ПК': 'PC load',
+    'Перетащите виджет. Угол внизу справа меняет размер, правая кнопка — меню.': 'Drag the widget. The lower right corner resizes it, right click opens the menu.',
+    'Щелчок — обновить. Перетащите виджет; угол меняет размер, правая кнопка — меню.': 'Click to refresh. Drag the widget; the corner resizes it, right click opens the menu.',
+    'Пн': 'Mo',
+    'Вт': 'Tu',
+    'Ср': 'We',
+    'Чт': 'Th',
+    'Пт': 'Fr',
+    'Сб': 'Sa',
+    'Вс': 'Su',
+    'Январь': 'January',
+    'Февраль': 'February',
+    'Март': 'March',
+    'Апрель': 'April',
+    'Май': 'May',
+    'Июнь': 'June',
+    'Июль': 'July',
+    'Август': 'August',
+    'Сентябрь': 'September',
+    'Октябрь': 'October',
+    'Ноябрь': 'November',
+    'Декабрь': 'December',
+})
+
+EN.update({'Придумал и сделал Aldo_Apache_7734': 'Designed and made by Aldo_Apache_7734'})
+

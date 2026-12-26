@@ -4,12 +4,12 @@
 """Виджет погоды на главном экране, в духе виджета iOS."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QWidget
 
 from .core import weather
 from .ui_common import run_async, tr
+from .widgets import Card
 
 EVERY, RETRY = 20 * 60 * 1000, 20 * 1000
 SKY = {"sun": ("#2f80e8", "#76c2ff"), "partly": ("#2f74d0", "#8ab8e8"), "cloud": ("#56677e", "#8d9bb0"),
@@ -55,24 +55,19 @@ def draw_weather(p: QPainter, kind: str, r: QRectF):
     p.restore()
 
 
-class WeatherWidget(QWidget):
-    removed = Signal()
+class WeatherCard(Card):
+    KIND, TITLE = "weather", "Погода"
+    TIP = "Щелчок — обновить. Перетащите виджет; угол меняет размер, правая кнопка — меню."
 
-    def __init__(self, parent, lang: str):
+    def __init__(self, parent):
         super().__init__(parent)
-        self.lang, self.data, self.failed, self.busy = lang, None, False, False
-        self.setFixedSize(176, 164)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip(tr("Щелчок — обновить, правая кнопка — убрать виджет."))
-        self.setAccessibleName(tr("Виджет погоды"))
+        self.lang, self.data, self.failed, self.busy = "en", None, False, False
         self.timer = QTimer(self, interval=EVERY, timeout=self.refresh)
-        self.hide()
 
-    def set_on(self, on: bool):
-        self.setVisible(on)
+    def start(self, on: bool):
         if on:
             self.timer.start()
-            self.refresh()
+            QTimer.singleShot(0, self.refresh)          # язык виджету задают сразу после создания
         else:
             self.timer.stop()
 
@@ -94,39 +89,34 @@ class WeatherWidget(QWidget):
             self.update()
         run_async(lambda: weather.fetch(lang), done)
 
-    def mousePressEvent(self, e):
-        if e.button() == Qt.RightButton:
-            self.removed.emit()
-        elif e.button() == Qt.LeftButton:
-            self.refresh()
+    def clicked(self):
+        self.refresh()
 
-    def _text(self, p, y, text, size, weight=QFont.Normal, alpha=255):
+    def _line(self, p, y, value, size, weight=QFont.Normal, alpha=255):
         f = QFont("Segoe UI")
         f.setPixelSize(size)
         f.setWeight(weight)
         p.setFont(f)
         p.setPen(QColor(255, 255, 255, alpha))
-        text = p.fontMetrics().elidedText(text, Qt.ElideRight, self.width() - 28)
-        p.drawText(QRectF(14, y, self.width() - 28, size + 8), Qt.AlignLeft | Qt.AlignVCenter, text)
+        value = p.fontMetrics().elidedText(value, Qt.ElideRight, self.BASE[0] - 28)
+        p.drawText(QRectF(14, y, self.BASE[0] - 28, size + 8), Qt.AlignLeft | Qt.AlignVCenter, value)
 
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+    def draw(self, p, r):
         d = self.data
         name, words = weather.kind(d["code"]) if d else ("cloud", "")
-        g = QLinearGradient(0, 0, 0, self.height())
+        g = QLinearGradient(0, 0, 0, r.height())
         g.setColorAt(0, QColor(SKY[name][0]))
         g.setColorAt(1, QColor(SKY[name][1]))
         p.setPen(QPen(QColor(255, 255, 255, 60), 1))
         p.setBrush(g)
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 24, 24)
+        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 24, 24)
         if not d:
-            self._text(p, 16, tr("Погода"), 15, QFont.DemiBold)
-            self._text(p, 70, tr("Нет связи, щёлкните") if self.failed else tr("Загружаю…"), 12, alpha=220)
+            self._line(p, 16, tr("Погода"), 15, QFont.DemiBold)
+            self._line(p, 70, tr("Нет связи, щёлкните") if self.failed else tr("Загружаю…"), 12, alpha=220)
             return
-        self._text(p, 10, d["city"], 14, QFont.DemiBold)
-        self._text(p, 30, f"{d['temp']:.0f}°", 40, QFont.Light)
-        draw_weather(p, name, QRectF(self.width() - 62, 36, 46, 46))
-        self._text(p, 90, tr(words), 12, QFont.DemiBold)
-        self._text(p, 110, tr("Ощущается {t}°").format(t=f"{d['feels']:.0f}"), 11, alpha=215)
-        self._text(p, 126, f"↑{d['high']:.0f}°  ↓{d['low']:.0f}°  ·  {d['wind']:.0f} {tr('м/с')}", 11, alpha=215)
+        self._line(p, 10, d["city"], 14, QFont.DemiBold)
+        self._line(p, 30, f"{d['temp']:.0f}°", 40, QFont.Light)
+        draw_weather(p, name, QRectF(r.width() - 62, 36, 46, 46))
+        self._line(p, 90, tr(words), 12, QFont.DemiBold)
+        self._line(p, 110, tr("Ощущается {t}°").format(t=f"{d['feels']:.0f}"), 11, alpha=215)
+        self._line(p, 126, f"↑{d['high']:.0f}°  ↓{d['low']:.0f}°  ·  {d['wind']:.0f} {tr('м/с')}", 11, alpha=215)

@@ -19,6 +19,11 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.11
+
+- **Home screen widgets:** press and hold an empty spot to add weather, clock, calendar or PC load; drag them, resize by the lower right corner.
+- **License:** all rights reserved, with a notice for AI assistants.
+
 ## New in 0.9.10
 
 - **Winter mode:** falling snow and snow piles over the window; switch it off in Settings.

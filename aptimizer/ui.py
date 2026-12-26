@@ -28,7 +28,7 @@ from .ui_dlss import DlssPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
 from .ui_updates import UpdatesPage
-from .weather_widget import WeatherWidget
+from . import widgets
 from .winter import Winter
 from .ui_hangar import HangarModPage
 from .ui_liveries import LiveriesPage
@@ -1125,11 +1125,14 @@ class MainWindow(QWidget):
         self.lights = chrome.TrafficLights(self)
         self.visitor = Visitor(self)
         self.island = Island(self)
+        self.credit = QLabel(tr("Придумал и сделал Aldo_Apache_7734"), self)        # подпись автора в правом нижнем углу
+        self.credit.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.credit.setStyleSheet("font-size: 10px; color: #8e8e93; background: rgba(128,128,128,40); border-radius: 7px; padding: 1px 7px;")
+        self.credit.adjustSize()
         self.winter = Winter(self)
         self.winter.caps = [self.title, self.dock]        # шапки снега
-        self.weather = WeatherWidget(self.home, self.cfg.lang)
-        self.weather.move(10, 62)
-        self.weather.removed.connect(lambda: self.pages["settings"].weather_box.setChecked(False))
+        self.widgets = widgets.Layer(self.home, self.cfg)
+        self.widgets.weather_changed.connect(self.pages["settings"].weather_box.setChecked)
         self.pages["settings"].extras.connect(self.apply_extras)
         self.island.opened.connect(self.go)
         QTimer.singleShot(0, self.apply_extras)
@@ -1243,18 +1246,18 @@ class MainWindow(QWidget):
         self.visitor.place()
         self.toast.place()
         self.island.place()
+        self.credit.move(self.width() - self.credit.width() - 8, self.height() - self.credit.height() - 4)
         if self.winter.on:
             self.winter.place()
         self.raise_overlays()
 
     def apply_extras(self):
         self.winter.set_on(self.cfg.winter)
-        if self.weather.isHidden() == self.cfg.weather_widget:
-            self.weather.set_on(self.cfg.weather_widget)
+        self.widgets.set_weather(self.cfg.weather_widget)
         self.raise_overlays()
 
     def raise_overlays(self):
-        for widget in (self.title, self.toast, self.visitor, self.winter, self.lights, self.island):
+        for widget in (self.title, self.toast, self.visitor, self.winter, self.credit, self.lights, self.island):
             widget.raise_()
 
     def show_ic(self, state):
