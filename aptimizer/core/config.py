@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+from dataclasses import dataclass, asdict, field
+from pathlib import Path
+
+from . import paths
+
+
+def data_dir() -> Path:
+    home = os.environ.get("APTIMIZER_HOME")
+    d = Path(home) if home else Path(os.environ.get("APPDATA", Path.home())) / "Aptimizer"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def app_dir() -> Path:
+    """Папка, где лежит Aptimizer.exe (при запуске из исходников — папка проекта)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parents[2]
+
+
+def backup_dir(kind: str) -> Path:
+    """Бэкапы 'controls' и 'settings' в <папка приложения>/Backups; если писать туда нельзя — в APPDATA."""
+    test_home = os.environ.get("APTIMIZER_HOME")
+    d = (Path(test_home) if test_home else app_dir()) / "Backups" / kind
+    try:
+        new = not d.is_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        probe = d / ".write"
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError:
+        d = data_dir() / "Backups" / kind
+        new = not d.is_dir()
+        d.mkdir(parents=True, exist_ok=True)
+    if new:
+        _copy_old_backups(kind, d)
+    return d
+
+
+def _copy_old_backups(kind: str, dest: Path) -> None:
+    """Прежние версии держали бэкапы в APPDATA — переносим их в новую папку."""
+    old = data_dir()
+    sources = ((("auto_backups", "controls_*.zip"), ("backups", "controls_before_import_*.zip")) if kind == "controls"
+               else (("backups", "options_before_preset_*.lua"),))
+    for sub, mask in sources:
+        for f in (old / sub).glob(mask):
+            try:
+                shutil.move(str(f), str(dest / f.name))      # удаляет оригинал только после копии
+            except OSError:
+                pass
+
+
+@dataclass
+class Config:
+    user_dir: str = ""
+    game_dir: str = ""
+    library_dir: str = ""
+    kill_list: list = field(default_factory=list)   # процессы, закрываемые в игровом режиме
+    auto_priority: bool = True                      # ставить DCS высокий приоритет автоматически
+    src_user: str = ""      # откуда копировать моды для Mods (Saved Games)
+    src_game: str = ""      # откуда копировать моды для CoreMods (папка игры)
+    lang: str = "en"
+    theme: str = "dark"     # dark — тактильная, light — монохромная
+    lang_v: int = 0         # 1 — язык по умолчанию уже переведён на английский
+    ai_provider: str = "gemini"
+    ai_model_gemini: str = ""
+    ai_key_gemini: str = ""   # зашифровано DPAPI (только этот пользователь Windows)
+    ai_url: str = "https://openrouter.ai/api/v1"     # любой API в формате OpenAI
+    ai_model_openai: str = ""
+    ai_keys_openai: dict = field(default_factory=dict)   # адрес -> ключ (DPAPI): ключ не уходит на чужой сервер
+    ai_command: str = ""      # свой ИИ-агент: команда в консоли
+    extra_games: list = field(default_factory=list)  # папки игр, добавленные в DLSS вручную
+    last_backup_fp: str = ""                        # отпечаток последнего автобэкапа управления
+
+    @classmethod
+    def load(cls) -> "Config":
+        f = data_dir() / "config.json"
+        cfg = cls()
+        if f.is_file():
+            try:
+                raw = json.loads(f.read_text("utf-8"))
+                for k, default in asdict(cfg).items():
+                    if k in raw and isinstance(raw[k], type(default)):
+                        setattr(cfg, k, raw[k])
+            except (OSError, ValueError):
+                pass
+        if cfg.lang_v < 1 or cfg.lang not in ("en", "ru", "uk"):
+            cfg.lang, cfg.lang_v = "en", 1
+        if not cfg.user_dir or not Path(cfg.user_dir).is_dir():
+            found = paths.find_user_dirs()
+            # по умолчанию предпочитаем «чистую» папку DCS, иначе первую найденную
+            cfg.user_dir = str(next((d for d in found if d.name == "DCS"), found[0])) if found else ""
+        if not cfg.game_dir or not Path(cfg.game_dir).is_dir():
+            found = paths.find_game_dirs()
+            cfg.game_dir = str(found[0]) if found else ""
+        if not cfg.library_dir:
+            cfg.library_dir = str(data_dir() / "Library")
+        # миграция: старая единая библиотека -> источники по умолчанию, если папки уже существуют
+        for attr, sub in (("src_user", "user"), ("src_game", "game")):
+            if not getattr(cfg, attr) and (Path(cfg.library_dir) / sub).is_dir():
+                setattr(cfg, attr, str(Path(cfg.library_dir) / sub))
+        return cfg
+
+    def save(self) -> None:
+        (data_dir() / "config.json").write_text(
+            json.dumps(asdict(self), ensure_ascii=False, indent=2), "utf-8")
+
+    @property
+    def user(self) -> Path | None:
+        return Path(self.user_dir) if self.user_dir else None
+
+    @property
+    def game(self) -> Path | None:
+        return Path(self.game_dir) if self.game_dir else None
+
+    @property
+    def library(self) -> Path:
+        return Path(self.library_dir)
