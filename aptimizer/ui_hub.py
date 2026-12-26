@@ -17,6 +17,7 @@ APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
+        ("lights_m2000", "bulb", "Гирлянда M-2000C"),
         ("cinecam", "video", "Кинокамера"), ("emptyhangar", "vr", "Пустой ангар"),
         ("smoke", "smoke", "Дымогенератор"), ("sonicboom", "boom", "SonicBoom3D"))
 _KEYS = {"phone_f15": "f15", "phone_mig29": "mig29"}

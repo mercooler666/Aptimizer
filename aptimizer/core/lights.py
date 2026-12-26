@@ -1,4 +1,4 @@
-"""Гирлянды для F-15C и C-130J: модели собираются из файлов самой DCS пользователя и добавки из релиза."""
+"""Гирлянды для F-15C, C-130J и M-2000C: модели собираются из файлов самой DCS пользователя и добавки из релиза."""
 from __future__ import annotations
 
 import json
@@ -29,6 +29,7 @@ class Mod:
 MODS = {m.key: m for m in (
     Mod("lights_f15", "F15CLights", "ChristmasLights_F-15C.zip", "Scripts/Hooks/F15CLightsKeys.lua"),
     Mod("lights_c130", "C130JLights", "ChristmasLights_C-130J.zip"),
+    Mod("lights_m2000", "M2000CLights", "ChristmasLights_M-2000C.zip"),
 )}
 
 

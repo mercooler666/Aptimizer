@@ -992,3 +992,18 @@ EN.update({
     'Сглаживание': 'Smoothing',
 })
 
+EN.update({
+    'Горит сразу на всех F-15C, которые вы видите: боты, другие игроки, стоящие самолёты. У них свет ровный.': 'Lit by default on every F-15C you see: AI, other players, parked jets. Their lights are steady.',
+    'Разноцветные лампочки по кромкам крыла, килю, фюзеляжу и носу.': 'Coloured bulbs along the wing edges, fin, fuselage and nose.',
+    'Горит всегда на всех M-2000C, которые вы видите: ни клавиш, ни скриптов.': 'Always lit on every M-2000C you see: no keys, no scripts.',
+    'Покупать модуль Mirage не нужно: хватает модели ИИ, которая есть в игре.': 'You do not need to own the Mirage module: the AI model shipped with the game is enough.',
+    'В полёте пока не проверено.': 'Not yet tested in flight.',
+    'Новогодняя гирлянда — M-2000C': 'Christmas lights — M-2000C',
+    'Огни на внешней модели Mirage 2000C. Картинка — рендер, не снимок из игры.': 'Lights on the outside model of the Mirage 2000C. The picture is a render, not a game screenshot.',
+    'Гирлянда M-2000C': 'M-2000C lights',
+})
+
+
+EN.update({
+    'Горение по умолчанию в полёте пока не проверено.': 'Lit-by-default is not yet tested in flight.',
+})

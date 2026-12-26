@@ -43,7 +43,7 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 A grid of mods: hover one to see its thumbnail, click to open it, tick several to install, update or remove them at once. Thumbnails marked "illustration" are drawings, not game screenshots.
 
 - **iPhone Duo (Fold)** for the F-15C and the MiG-29A from [iPhone-Duo-Fold-for-DCS](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS). The rear camera does not work yet; some pictures on the mod page are preview renders.
-- **Christmas lights** for the F-15C and C-130J from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS).
+- **Christmas lights** for the F-15C, C-130J and M-2000C from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS). The F-15C and M-2000C ones light up every aircraft of that type you see. *Neither the lit-by-default change nor the M-2000C is tested in flight yet.*
 - **Cine camera** — cinematic flybys around your aircraft with an editable path and speed curve, a selectable orbit center and curve smoothing. *Not yet tested in flight.*
 - **Empty hangar** — replaces one game script; the original is kept. *Not yet tested in game.*
 - **Smoke generator** — thickness, density and length of smoke pod trails. Idea and value sets: SR-F Smoke Editor by SR-F BlackHawk. Changes one game file (`smokeTrail.lua`), so IC may fail while it is on. *Not yet tested in game.*
