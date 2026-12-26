@@ -43,6 +43,12 @@ PAGES = {
 }
 
 
+# проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
+IC_HIGH = ("#ff8a65", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
+IC_LOW = ("#7bd88f", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
+IC = {"f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH}
+
+
 class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
@@ -65,6 +71,10 @@ class MyModPage(QWidget):
             row.addWidget(pic)
         row.addStretch()
         lay.insertLayout(lay.count() - 1, row)
+        colour, text = IC[key]
+        ic = label(text, "", True)
+        ic.setStyleSheet(f"color:{colour}; font-weight:600;")
+        v.addWidget(ic)
         for text in features:
             lay.insertWidget(lay.count() - 1, label("• " + tr(text), wrap=True))
         v.addWidget(sa, 1)

@@ -586,3 +586,11 @@ EN.update({
 # ---- выбор нескольких модов
 EN.update({
 })
+
+# ---- пометки о проверке целостности
+EN.update({
+    'IC: низкий риск': 'IC: low risk',
+    'IC: может не пройти': 'IC: may fail',
+    'IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.': 'IC: may fail — the mod replaces the aircraft model. Servers that check models will most likely reject you.',
+    'IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.': 'IC: low risk — game files and aircraft models are not replaced. It adds cockpit and export scripts; not tested on an IC server.',
+})

@@ -8,6 +8,8 @@ from .ui_common import *  # noqa: F403
 
 GITHUB_URL = "https://github.com/mercooler666"
 FORUM_FILES_URL = "https://files.digitalcombatsimulator.com/en/files/myfiles/"
+# мои моды по имени папки: пометка о проверке целостности (IC)
+IC_MARKS = {"iPhone_Duo_Fold_DCS": "IC: низкий риск", "F15CLights": "IC: может не пройти", "C130JLights": "IC: может не пройти"}
 
 
 class InstalledView(QWidget):
@@ -169,6 +171,8 @@ class InstalledView(QWidget):
             parts.append("штатный DCS")
         if os.path.normcase(str(m.path)) in managed:
             parts.append("включён через Aptimizer")
+        if m.name in IC_MARKS:
+            parts.append(IC_MARKS[m.name])
         txt.addWidget(label(" · ".join(parts), "desc"))
         h.addLayout(txt, 1)
         h.addWidget(label(human(size[0]) if size else "…", "muted"))
@@ -252,7 +256,8 @@ class ModRow(QFrame):
         txt = QVBoxLayout()
         txt.setSpacing(0)
         txt.addWidget(_QLabel(mod.name))
-        txt.addWidget(label(f"{mod.files} файлов · {human(mod.size)}", "desc"))
+        mark = f" · {IC_MARKS[mod.name]}" if mod.name in IC_MARKS else ""
+        txt.addWidget(label(f"{mod.files} файлов · {human(mod.size)}{mark}", "desc"))
         h.addLayout(txt, 1)
         self.del_btn = QPushButton("✕")
         self.del_btn.setObjectName("icon")
