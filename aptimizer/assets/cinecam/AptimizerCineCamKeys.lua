@@ -16,7 +16,10 @@ local ok, err = pcall(function()
 		if f then f:write(string.format("%d.%d %s", os.time(), count, word)); f:close() end
 	end
 	local panel
+	local gen = 0                  -- a window of an earlier mission must not send again
 	local function create()
+		gen = gen + 1
+		local my = gen
 		local ok, mine = pcall(dofile, dir .. "keys.lua")          -- keys chosen in Aptimizer
 		mine = ok and type(mine) == "table" and mine or {}
 		if panel then panel:setVisible(false) end
@@ -26,7 +29,7 @@ local ok, err = pcall(function()
 		for _, k in ipairs(KEYS) do
 			local word = k[1]
 			local key = type(mine[word]) == "string" and mine[word] or k[2]
-			pcall(panel.addHotKeyCallback, panel, key, function() send(word) end)
+			pcall(panel.addHotKeyCallback, panel, key, function() if my == gen then send(word) end end)
 		end
 		panel:setVisible(true)
 	end

@@ -25,6 +25,17 @@ def _cache_file(repo: str):
     return data_dir() / f"release_{repo.replace('/', '_')}.json"
 
 
+def expire() -> None:
+    """Кнопка «Проверить обновления»: ответ спрашиваем заново, но прежний остаётся на случай отсутствия сети."""
+    for f in data_dir().glob("release_*.json"):
+        try:
+            data = json.loads(f.read_text("utf-8"))
+            data["time"] = 0
+            f.write_text(json.dumps(data), "utf-8")
+        except (OSError, ValueError, TypeError):
+            pass
+
+
 def _cached(repo: str) -> tuple[float, dict] | None:
     try:
         data = json.loads(_cache_file(repo).read_text("utf-8"))

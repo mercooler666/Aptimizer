@@ -1136,3 +1136,7 @@ EN.update({
     'Скачать': 'Download',
 })
 
+EN.update({
+    'Сохранено. Установленная камера старая и новых клавиш не читает: обновите её в «Обновления» и перезапустите DCS.': 'Saved. The installed camera is old and does not read the new keys: update it in Updates and restart DCS.',
+})
+

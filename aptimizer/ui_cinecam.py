@@ -477,7 +477,11 @@ class CineCamPage(QWidget):
         save.clicked.connect(accept)
         if dialog.exec():
             self.show_keys()
-            info(self, "Сохранено. Новые клавиши заработают со следующей миссии.")
+            user = self.cfg.user
+            if user and cinecam.installed(user) and cinecam.version(user) != cinecam.bundled_version():
+                info(self, "Сохранено. Установленная камера старая и новых клавиш не читает: обновите её в «Обновления» и перезапустите DCS.")
+            else:
+                info(self, "Сохранено. Новые клавиши заработают со следующей миссии.")
 
     # ---- список
     def refill(self, row):

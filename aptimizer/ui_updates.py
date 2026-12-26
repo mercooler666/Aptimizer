@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ui_hub, updates
-from .core import updater
+from .core import releases, updater
 from .ui_common import *  # noqa: F403
 
 
@@ -83,7 +83,11 @@ class UpdatesPage(QWidget):
                 self.set_found(found)
             else:
                 self.render(str(error))
-        run_async(lambda: updates.check(self.cfg), done)
+
+        def work():
+            releases.expire()
+            return updates.check(self.cfg)
+        run_async(work, done)
 
     def run(self, items):
         if self.busy or not items:
