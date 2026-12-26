@@ -11,12 +11,20 @@ from . import __version__
 from .core import releases, updater
 from .core import ai, cleaner, collect, controls, paths, secret, system, vrsoft
 from .core.cleaner import human
-from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot, HomeBar
+from PySide6.QtCore import QEvent
+
+from . import wallpaper
+from . import chrome
+from .dock import Dock
+from .island import Island, Visitor
+from .updates import EVERY, Toast, check as check_updates
+from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot, HomeBar, GlassTitle
 from .ui_common import *  # noqa: F403
 from .ui_dev import DevPage, ICPage
 from .ui_dlss import DlssPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
+from .ui_updates import UpdatesPage
 from .ui_hangar import HangarModPage
 from .ui_liveries import LiveriesPage
 from .ui_extra import BoomPage, SmokePage
@@ -272,12 +280,23 @@ class ControlsPage(QWidget):
 class SettingsPage(QWidget):
     changed = Signal()
     language = Signal(str)
+    look = Signal()          # сменили обои
 
     def __init__(self, cfg: Config):
         super().__init__()
         self.cfg = cfg
-        v = QVBoxLayout(self)
-        v.setContentsMargins(28, 24, 28, 24)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 8, 0, 8)
+        area = QScrollArea()                             # настроек больше, чем помещается в маленьком окне
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        inner = QWidget()
+        area.setWidget(inner)
+        outer.addWidget(area)
+        v = QVBoxLayout(inner)
+        v.setContentsMargins(28, 16, 28, 16)
         v.setSpacing(12)
         v.addLayout(page_header("Настройки", "Язык интерфейса и пути к DCS. Пути находятся автоматически."))
         v.addWidget(QLabel("Язык"))
@@ -289,6 +308,8 @@ class SettingsPage(QWidget):
         lang.setCurrentIndex(max(0, lang.findData(cfg.lang)))
         lang.activated.connect(lambda _: self.language.emit(lang.currentData()))
         v.addWidget(lang)
+        v.addWidget(QLabel("Обои главного экрана"))
+        v.addLayout(self._wallpaper_row())
         v.addSpacing(10)
         self.user = self._path_row(v, "Saved Games\\DCS", "user_dir", paths.find_user_dirs())
         self.game = self._path_row(v, "Папка игры (DCSWorld)", "game_dir", paths.find_game_dirs())
@@ -306,6 +327,44 @@ class SettingsPage(QWidget):
         h.addStretch()
         h.addWidget(save)
         v.addLayout(h)
+
+    def _wallpaper_row(self):
+        self.walls = _QComboBox()
+        for value, name in [("", "Самолёт (по умолчанию)"), ("none", "Без картинки")] + [(k, v[0]) for k, v in wallpaper.PRESETS.items()]:
+            self.walls.addItem(tr(name), value)
+        self.walls.addItem(tr("Своя картинка"), "file")
+        self._show_wallpaper()
+        self.walls.activated.connect(lambda _: self.set_wallpaper(self.walls.currentData()))
+        pick = QPushButton("Выбрать картинку…")
+        pick.clicked.connect(lambda: self.set_wallpaper("file"))
+        h = QHBoxLayout()
+        h.addWidget(self.walls, 1)
+        h.addWidget(pick)
+        return h
+
+    def _show_wallpaper(self):
+        index = self.walls.findData(self.cfg.wallpaper)
+        self.walls.setCurrentIndex(index if index >= 0 else self.walls.findData("file"))
+
+    def set_wallpaper(self, value):
+        if value == "file":
+            shots = self.cfg.user / "ScreenShots" if self.cfg.user else None
+            start = str(shots) if shots and shots.is_dir() else ""
+            path, _ = QFileDialog.getOpenFileName(self, tr("Выбрать картинку"), start, "*.png *.jpg *.jpeg *.bmp *.webp")
+            if not path:
+                self._show_wallpaper()
+                return
+            try:
+                value = wallpaper.adopt(path)
+            except OSError as e:
+                warn(self, str(e))
+                self._show_wallpaper()
+                return
+        self.cfg.wallpaper = value
+        self.cfg.save()
+        wallpaper.set_current(value)
+        self._show_wallpaper()
+        self.look.emit()
 
     def _path_row(self, v, title, attr, found):
         v.addWidget(QLabel(title))
@@ -947,6 +1006,8 @@ GROUPS = (
     ("Диагностика", 2, (("trouble", "trouble", "Поиск проблем", "FPS, вылеты, VR"), ("diag", "pulse", "Система", "VR-софт, Windows, железо"),
                         ("ai", "brain", "ИИ-анализ", "Советы по настройкам"), ("monitor", "monitor", "Мониторинг", "Загрузка ПК кругами"),
                         ("repair", "repair", "Починка DCS", ""), ("chat", "chat", "ИИ-помощник", ""))),
+    ("Настройки", 1, (("settings", "gear", "Настройки", "Язык, пути, обои"),)),
+    ("Обновления", 1, (("updates", "download", "Обновления", "Что нужно обновить"),)),
 )
 
 
@@ -983,16 +1044,19 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Aptimizer · DCS")
-        self.setMinimumSize(1010, 700)
-        self.resize(1180, 760)
+        self.setWindowFlags(chrome.FLAGS)                    # своя «рамка» вместо серой строки Windows
+        self.setMouseTracking(True)
+        self.setMinimumSize(1010, 720)
+        self.resize(1280, 840)
         self.cfg = Config.load()
         i18n.set_lang(self.cfg.lang)
         theme.apply(QApplication.instance(), self.cfg.theme)
+        wallpaper.set_current(self.cfg.wallpaper)
         self.setWindowIcon(logo.icon())
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
+        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
@@ -1000,33 +1064,62 @@ class MainWindow(QWidget):
                       "presets": PresetsPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
                       "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg)}
         self.pages["mods"].opened.connect(self.go)
+        self.pages["updates"].opened.connect(self.go)
         self.pages["chat"].opened.connect(self.go)
         self.pages["apache"].opened.connect(self.go)
         self.pages["settings"].changed.connect(self.reload_all)
+        self.pages["settings"].look.connect(self.update)
         self.pages["settings"].language.connect(self.set_language)
         self.pages["trouble"].ask_ai.connect(lambda: self.go("ai"))
 
-        root = QHBoxLayout(self)
-        root.setContentsMargins(14, 14, 14, 14)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 46, 14, 8)      # сверху строка острова, снизу Dock
+        outer.setSpacing(6)
+        root = QHBoxLayout()
         root.setSpacing(16)
+        outer.addLayout(root, 1)
         root.addWidget(self._sidebar())
         self.side.setVisible(not self.cfg.menu_hidden)
         right = QVBoxLayout()
         right.setSpacing(12)
         right.addLayout(self._top_bar())
         self.home = self._home()
-        self.pages["ic"].changed.connect(self.home.set_ic)
-        self.home.opened_ic.connect(lambda: self.go("ic"))
         QTimer.singleShot(400, self.pages["ic"].reload)
         self.stack = _Stack()
         for w in (self.home, *self.pages.values()):
             self.stack.addWidget(w)
         right.addWidget(self.stack, 1)
+        root.addLayout(right, 1)
+        apps = {key: (glyph, name) for _t, _c, items in GROUPS for key, glyph, name, _h in items}
+        self.dock = Dock(self.cfg, {"home": ("house", "Главная"), **apps})
+        self.dock.opened.connect(self.go)
+        self.home.dock = self.dock
+        self.pages["updates"].counted.connect(self.dock.set_badge)
+        if not self.cfg.dock_updates and "updates" not in self.cfg.dock:  # один раз: значок загрузок теперь «Обновления»
+            keys = list(self.cfg.dock)
+            keys.insert(min(3, len(keys)), "updates")
+            self.cfg.dock, self.cfg.dock_updates = keys, True
+            self.cfg.save()
+        outer.addWidget(self.dock)
         self.home_bar = HomeBar()
         self.home_bar.clicked.connect(lambda: self.go("home"))
-        right.addWidget(self.home_bar, 0, Qt.AlignHCenter)
-        root.addLayout(right, 1)
+        outer.addWidget(self.home_bar, 0, Qt.AlignHCenter)
         self.transition = Transition(self)
+        self.title = GlassTitle("DCS Aptimizer")
+        self.title.setParent(self)                   # по центру окна, на одной оси с островом
+        self.lights = chrome.TrafficLights(self)
+        self.visitor = Visitor(self)
+        self.island = Island(self)
+        self.island.opened.connect(self.go)
+        self.island.fix.connect(lambda: self.go("repair" if self.ic_state in ("warn", "bad") else "ic"))
+        self.island.theme_toggled.connect(lambda: self.theme_buttons["light" if theme.NAME == "dark" else "dark"].click())
+        self.ic_state = "unknown"
+        self.pages["ic"].changed.connect(self.show_ic)
+        self.toast = Toast(self)
+        self.toast.opened.connect(self.go)
+        QTimer.singleShot(2500, self.look_for_updates)
+        self.updates_timer = QTimer(self, interval=EVERY, timeout=self.look_for_updates)
+        self.updates_timer.start()
         self.go("home")
         self.startup_backup()
         self.timer = QTimer(self, interval=3000, timeout=self.poll)
@@ -1114,10 +1207,69 @@ class MainWindow(QWidget):
         paint_background(p, self.size(), 1.0 if page else 0.0)
         if page:
             paint_panel(p, QRectF(self.stack.geometry()))
+        if not self.isMaximized():                       # тонкий край: без рамки окно сливается с фоном
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setPen(QColor(255, 255, 255, 48) if theme.NAME == "dark" else QColor(20, 24, 40, 60))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
 
     def resizeEvent(self, e):
         self.transition.stop()
         super().resizeEvent(e)
+        self.title.move((self.width() - self.title.width()) // 2, 40)
+        self.lights.move(16, 11)
+        self.visitor.place()
+        self.toast.place()
+        self.island.place()
+        self.raise_overlays()
+
+    def raise_overlays(self):
+        for widget in (self.title, self.toast, self.visitor, self.lights, self.island):
+            widget.raise_()
+
+    def show_ic(self, state):
+        self.ic_state = state
+        self.island.set_status(state, self.ic_summary())
+
+    def ic_summary(self) -> list[str]:
+        """Строки карточки: что значит цвет и что нашлось."""
+        lines = [tr({"ok": "Всё отлично: игра чистая, IC должен пройти.",
+                     "warn": "Могут быть проблемы с проверкой целостности.",
+                     "bad": "Будут проблемы: проверка целостности, скорее всего, не пройдёт.",
+                     "unknown": "Проверить игру не удалось."}[self.ic_state])]
+        titles = list(dict.fromkeys(tr(f.title) for f in self.pages["ic"].found))     # без повторов
+        if titles:
+            rest = len(titles) - 4
+            lines.append("• " + ", ".join(titles[:4]) + ("  " + tr("и ещё {n}").format(n=rest) if rest > 0 else ""))
+        lines.append(tr("Это оценка по признакам, точный ответ даёт сервер."))
+        return lines
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        chrome.round_corners(self)
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.WindowStateChange and hasattr(self, "lights"):
+            self.update()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton and self.windowHandle():
+            found = chrome.edges(self, e.position())
+            if found:
+                self.windowHandle().startSystemResize(found)
+            elif e.position().y() <= chrome.DRAG:
+                self.windowHandle().startSystemMove()
+        super().mousePressEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        if e.position().y() <= chrome.DRAG and not chrome.edges(self, e.position()):
+            chrome.toggle_maximized(self)
+
+    def mouseMoveEvent(self, e):
+        shape = chrome.cursor_for(chrome.edges(self, e.position()))
+        self.setCursor(shape) if shape is not None else self.unsetCursor()
+        super().mouseMoveEvent(e)
 
     def toggle_menu(self):
         self.cfg.menu_hidden = not self.cfg.menu_hidden
@@ -1183,7 +1335,7 @@ class MainWindow(QWidget):
             system.set_dcs_priority("high")
         self.dcs.setText(("● DCS запущен" if r else "○ DCS закрыт"))
         self.dcs.setStyleSheet(f"color: {theme.C['strong' if r else 'muted']};")
-        self.home.calm = r
+        self.home.calm = self.visitor.calm = r
         self.tick_clock()
 
     def tick_clock(self):
@@ -1194,6 +1346,13 @@ class MainWindow(QWidget):
             days, months = DATES.get(self.cfg.lang, DATES["en"])
             text = f"{days[now.weekday()]}, {now.day} {months[now.month - 1]}   {text}"
         self.clock.setText(text)
+
+    def look_for_updates(self):
+        def done(found, _error):
+            if found is not None:
+                self.pages["updates"].set_found(found)
+                self.toast.announce(found)
+        run_async(lambda: check_updates(self.cfg), done)
 
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""
@@ -1209,6 +1368,9 @@ class MainWindow(QWidget):
             old = (snapshot(self.stack.currentWidget()), self.stack.geometry(), self.current != "home")
         self.current = key
         self.home_bar.setVisible(key != "home")
+        self.title.setVisible(key == "home")
+        self.dock.current = key
+        self.dock.update()
         self.tick_clock()
         page = self.home if key == "home" else self.pages[key]
         self.stack.setCurrentWidget(page)
@@ -1219,7 +1381,8 @@ class MainWindow(QWidget):
             bar.setVisible(name == folder)
         for name, b in self.tabs.items():
             b.setChecked(name == key)
-        self.side.select("mods" if folder == "apmods" else folder or key)
+        section = "mods" if folder == "apmods" else folder or key
+        self.side.select(section if section in self.side.buttons else "home")    # «Обновления» в боковом меню нет
         if QApplication.focusWidget() in self.side.buttons.values():
             QApplication.focusWidget().clearFocus()          # рамка на другом пункте выглядит как второй выбор
         if hasattr(page, "reload"):
@@ -1232,6 +1395,7 @@ class MainWindow(QWidget):
             if page.layout():
                 page.layout().activate()
             self.transition.play(old, (snapshot(page), self.stack.geometry(), key != "home"), origin)
+            self.raise_overlays()
 
     def reload_all(self):
         self.go(self.current)

@@ -281,6 +281,49 @@ def export_shots(user: Path, doc: dict) -> None:
     _write_atomic(user / DATA / "shots.lua", lua_text(doc))
 
 
+# ---- горячие клавиши
+ACTIONS = (("toggle", "Пуск и стоп", "Ctrl+Shift+P"), ("next", "Следующий пролёт", "Ctrl+Shift+N"),
+           ("prev", "Предыдущий пролёт", "Ctrl+Shift+M"), ("faster", "Быстрее", "Ctrl+Shift+U"),
+           ("slower", "Медленнее", "Ctrl+Shift+J"))
+_NAMED = {"up": "up", "down": "down", "left": "left", "right": "right", "home": "home", "end": "end"}
+
+
+def dcs_key(text: str) -> str:
+    """«Ctrl+Shift+Up» из поля ввода -> запись DCS «Ctrl+Shift+up»; пусто, если такую клавишу DCS не назначить."""
+    *mods, key = str(text).strip().split("+")
+    mods = [m.capitalize() for m in mods]
+    if any(m not in ("Ctrl", "Shift", "Alt") for m in mods) or len(set(mods)) != len(mods):
+        return ""
+    if len(key) == 1 and key.isascii() and key.isalnum():
+        key = key.upper()
+    elif re.fullmatch(r"[Ff]([1-9]|1[0-2])", key):
+        key = key.upper()
+    elif key.lower() in _NAMED:
+        key = key.lower()
+    else:
+        return ""
+    return "+".join([m for m in ("Ctrl", "Alt", "Shift") if m in mods] + [key])
+
+
+def load_keys() -> dict:
+    try:
+        raw = json.loads((data_dir() / "cinecam_keys.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        raw = {}
+    return {a: dcs_key(raw.get(a, "")) or default for a, _name, default in ACTIONS}
+
+
+def save_keys(keys: dict, user: Path | None) -> None:
+    (data_dir() / "cinecam_keys.json").write_text(json.dumps(keys), "utf-8")
+    if user and installed(user):
+        export_keys(user)
+
+
+def export_keys(user: Path) -> None:
+    body = ", ".join(f'{a} = "{k}"' for a, k in load_keys().items())
+    _write_atomic(user / DATA / "keys.lua", "return {" + body + "}\n")
+
+
 def command(user: Path, word: str, index: int | None = None) -> None:
     token = str(time.time_ns())
     _write_atomic(user / DATA / "cmd_app.txt", f"{token} {word}" + ("" if index is None else f" {index}"))
@@ -325,6 +368,7 @@ def install(user: Path, doc: dict, backups: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
     export_shots(user, doc)
+    export_keys(user)
     mymods._add_export(user, EXPORT_NAME, backup)
 
 
@@ -335,7 +379,7 @@ def remove(user: Path, backups: Path) -> None:
     for rel in FILES:
         backup.keep(user / rel)
         (user / rel).unlink(missing_ok=True)
-    for name in ("shots.lua", "cmd_app.txt", "cmd_keys.txt", "status.txt"):
+    for name in ("shots.lua", "keys.lua", "cmd_app.txt", "cmd_keys.txt", "status.txt"):
         (user / DATA / name).unlink(missing_ok=True)      # пресеты хранятся в APPDATA, это только копии для DCS
     for folder in (user / "Scripts" / "AptimizerCineCam", user / DATA):
         try:

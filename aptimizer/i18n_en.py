@@ -1058,6 +1058,81 @@ EN.update({
 
 EN.update({'На главную (Alt+Home)': 'Home (Alt+Home)'})
 
+EN.update({
+    'Папка': 'Folder',
+    'Переименовать папку': 'Rename folder',
+    'Название:': 'Name:',
+    'Разгруппировать': 'Ungroup',
+    'Сгруппировать по категориям': 'Group by category',
+    'Название папки: щёлкните, чтобы изменить': 'Folder name: click to change',
+    'Перетащите значок на другой, чтобы сделать папку; правая кнопка — меню.': 'Drag an icon onto another to make a folder; right click for the menu.',
+    'Обои главного экрана': 'Home screen wallpaper',
+    'Самолёт (по умолчанию)': 'Aircraft (default)',
+    'Без картинки': 'No picture',
+    'Закат': 'Sunset',
+    'Океан': 'Ocean',
+    'Сияние': 'Aurora',
+    'Своя картинка': 'Your picture',
+    'Выбрать картинку…': 'Choose picture…',
+    'Выбрать картинку': 'Choose picture',
+    'Это не картинка или формат не поддерживается.': 'This is not a picture or the format is not supported.',
+    'Язык, пути, обои': 'Language, paths, wallpaper',
+})
 
 EN.update({
+    'Вышло обновление': 'Update available',
+    'Гирлянда F-15C': 'Lights F-15C',
+    'Гирлянда C-130J': 'Lights C-130J',
+    'Гирлянда M-2000C': 'Lights M-2000C',
 })
+
+EN.update({
+    'Всё отлично: игра чистая, IC должен пройти.': 'All good: the game is clean, IC should pass.',
+    'Могут быть проблемы с проверкой целостности.': 'There may be integrity check problems.',
+    'Будут проблемы: проверка целостности, скорее всего, не пройдёт.': 'There will be problems: the integrity check will most likely fail.',
+    'Проверить игру не удалось.': 'Could not check the game.',
+    'и ещё {n}': 'and {n} more',
+    'Это оценка по признакам. Нажмите на индикатор, чтобы открыть подробности.': 'This is an estimate. Click the indicator for details.',
+})
+
+EN.update({
+    'Подробнее': 'Details',
+    'Сменить тему': 'Switch theme',
+    'Игра чистая': 'Game is clean',
+    'Есть риск': 'At risk',
+    'IC не пройдёт': 'IC will fail',
+    'IC неизвестен': 'IC unknown',
+    'Это оценка по признакам, точный ответ даёт сервер.': 'An estimate; only the server knows for sure.',
+    'Открепить из Dock': 'Remove from Dock',
+    'Закрепить в Dock': 'Keep in Dock',
+    'Закрыть': 'Close',
+    'Свернуть': 'Minimize',
+    'Развернуть': 'Maximize',
+})
+
+EN.update({
+    'Пуск и стоп': 'Start and stop',
+    'Следующий пролёт': 'Next fly-by',
+    'Предыдущий пролёт': 'Previous fly-by',
+    'Быстрее': 'Faster',
+    'Медленнее': 'Slower',
+    'Горячие клавиши…': 'Hotkeys…',
+    'Горячие клавиши камеры': 'Camera hotkeys',
+    'Свободная камера включается при пуске (если нет — F11).': 'The free camera switches on at start (if not, F11).',
+    'Щёлкните по полю и нажмите сочетание. Подходят буквы, цифры, F1–F12, стрелки, Home и End.': 'Click a field and press a combination. Letters, digits, F1–F12, arrows, Home and End work.',
+    'По умолчанию': 'Defaults',
+    'Такое сочетание назначить нельзя.': 'This combination cannot be assigned.',
+    'Два действия не могут быть на одном сочетании.': 'Two actions cannot share a combination.',
+    'Сохранено. Новые клавиши заработают со следующей миссии.': 'Saved. The new keys work from the next mission.',
+    'Обновления': 'Updates',
+    'Что нужно обновить': 'What needs updating',
+    'Приложение и установленные моды, для которых вышла новая версия.': 'The app and installed mods that have a new version.',
+    'Обновить всё': 'Update all',
+    'Всё обновлено.': 'Everything is up to date.',
+    'Нажмите «Проверить обновления».': 'Press “Check for updates”.',
+    'Проверяю…': 'Checking…',
+    'Обновляю… не запускайте DCS.': 'Updating… don’t start DCS.',
+    'Открыть': 'Open',
+    'Скачать': 'Download',
+})
+

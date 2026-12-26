@@ -4,10 +4,10 @@ from __future__ import annotations
 import random
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap, QRegion
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QAbstractButton, QFrame, QGridLayout, QHBoxLayout, QLayout, QPushButton, QVBoxLayout, QWidget
 
-from . import homegrid, logo, theme, tiles
+from . import homegrid, wallpaper, logo, theme, tiles
 from .i18n import tr
 from .ui_common import QLabel, QPushButton, label
 
@@ -181,8 +181,8 @@ class Sidebar(QFrame):
         p.drawRoundedRect(r, radius, radius)
 
 
-MIN_COLUMNS, MAX_COLUMNS = 8, 11
-CELL = 76
+MAX_COLUMNS = 9
+SIZES = (84, 68, 54)          # значки крупные; уменьшаются, только если не помещаются
 
 
 class HomeBar(QAbstractButton):
@@ -210,25 +210,59 @@ class HomeBar(QAbstractButton):
         p.drawRoundedRect(QRectF((self.width() - w) / 2, y, w, h), h / 2, h / 2)
 
 
+class GlassTitle(QWidget):
+    """Название одной строкой в капсуле «жидкое стекло»."""
+
+    def __init__(self, text: str):
+        super().__init__()
+        self.text = text
+        self.setFixedSize(304, 52)
+        self.setAccessibleName(text)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        dark = theme.NAME == "dark"
+        r = QRectF(self.rect()).adjusted(4, 3, -4, -5)
+        radius = r.height() / 2
+        soft_shadow(p, r, radius)
+        body = QLinearGradient(r.topLeft(), r.bottomRight())      # полупрозрачная линза: фон виден насквозь
+        for stop, alpha in ((0.0, 66), (0.45, 18), (1.0, 46)):
+            body.setColorAt(stop, QColor(255, 255, 255, alpha if dark else min(255, alpha * 3)))
+        p.setPen(Qt.NoPen)
+        p.setBrush(body)
+        p.drawRoundedRect(r, radius, radius)
+        gloss = QLinearGradient(0, r.top(), 0, r.center().y())    # блик по верхней кромке
+        gloss.setColorAt(0, QColor(255, 255, 255, 105 if dark else 230))
+        gloss.setColorAt(1, QColor(255, 255, 255, 0))
+        p.setBrush(gloss)
+        top = QRectF(r.left() + 12, r.top() + 2.5, r.width() - 24, r.height() * 0.42)
+        p.drawRoundedRect(top, top.height() / 2, top.height() / 2)
+        rim = QLinearGradient(r.topLeft(), r.bottomRight())       # преломление на краю
+        for stop, color in ((0.0, QColor(255, 255, 255, 235)), (0.3, QColor(150, 215, 255, 90)), (0.55, QColor(255, 255, 255, 40)),
+                            (0.78, QColor(255, 170, 220, 100)), (1.0, QColor(255, 255, 255, 210))):
+            rim.setColorAt(stop, color)
+        p.setPen(QPen(rim, 1.6))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(r, radius, radius)
+        f = QFont(self.font())
+        f.setPixelSize(26)
+        f.setWeight(QFont.Bold)
+        p.setFont(f)
+        p.setPen(QColor(0, 0, 0, 110) if dark else QColor(255, 255, 255, 200))
+        p.drawText(r.translated(0, 1.5), Qt.AlignCenter, self.text)
+        p.setPen(QColor(theme.C["strong"]))
+        p.drawText(r, Qt.AlignCenter, self.text)
+
+
 class Home(QWidget):
     """Главная, как экран iPhone: самолёт с глитчем вместо обоев, значки приложений поверх него."""
     opened = Signal(str, object)
-    opened_ic = Signal()
 
     def __init__(self, groups, cfg):
         super().__init__()
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 0, 2, 4)
-        self.hero = label("DCS\nAptimizer", "hero")
-        v.addWidget(self.hero, 0, Qt.AlignLeft)
-        self.ic = QPushButton("Integrity check: …")
-        self.ic.setObjectName("chip")
-        self.ic.setCursor(Qt.PointingHandCursor)
-        self.ic.setFixedHeight(34)
-        self.ic.clicked.connect(self.opened_ic.emit)
-        self.ic_state = "unknown"
-        v.addSpacing(6)
-        v.addWidget(self.ic, 0, Qt.AlignLeft)
         v.addStretch()
         self.panel = QWidget()                           # без подложки: значки лежат прямо на самолёте
         self.grid = QGridLayout(self.panel)
@@ -236,22 +270,18 @@ class Home(QWidget):
         self.grid.setHorizontalSpacing(0)
         self.grid.setVerticalSpacing(10)
         self.grid.setSizeConstraint(QLayout.SetNoConstraint)     # число колонок не должно мешать сужать окно
-        self.panel.setMinimumWidth(MIN_COLUMNS * CELL + 8)
-        self.cfg, self.groups, self.columns = cfg, groups, MIN_COLUMNS
-        self.order = homegrid.arrange(groups, cfg.home_order)
+        self.panel.setMinimumWidth(5 * (SIZES[0] + 30))
+        self.cfg, self.groups, self.columns, self.size_px = cfg, groups, 6, SIZES[0]
+        self.apps = {key: (glyph, name, hint) for _title, _cols, items in groups for key, glyph, name, hint in items}
+        self.items = homegrid.load(groups, cfg.home_order)
         self.drag = homegrid.DragSort(self)
-        self.tiles = {}
-        for _title, _cols, items in groups:
-            for key, glyph, name, hint in items:
-                tile = tiles.GlassTile(glyph, name, hint, size=56, width=CELL)
-                tile.setProperty("app", key)
-                tile.installEventFilter(self.drag)
-                tile.clicked.connect(lambda _=False, k=key, w=tile: self.opened.emit(k, w))
-                self.tiles[key] = tile
-        self.place()
+        self.tiles: list = []
+        self.folder = None
+        self.dock = None                  # ставит окно: из меню значка можно закрепить
+        self.build()
         self.panel.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.panel.customContextMenuRequested.connect(lambda p: homegrid.reset_menu(self, self.panel.mapToGlobal(p)))
-        self.panel.setToolTip(tr("Значки можно переставлять мышью; правая кнопка — вернуть как было."))
+        self.panel.customContextMenuRequested.connect(lambda p: homegrid.context_menu(self, self.panel.mapToGlobal(p)))
+        self.panel.setToolTip(tr("Перетащите значок на другой, чтобы сделать папку; правая кнопка — меню."))
         v.addWidget(self.panel)
         # глитч: редкая короткая вспышка; не крутится, пока окно не активно или запущена DCS
         self.calm = False
@@ -260,45 +290,127 @@ class Home(QWidget):
         self.wait = QTimer(self, singleShot=True, timeout=self._burst)
         self.step = QTimer(self, interval=45, timeout=self._frame)
 
-    # ---- порядок значков
+    # ---- значки и папки
+    def app_tile(self, key, size=None):
+        glyph, name, hint = self.apps[key]
+        size = size or self.size_px
+        tile = tiles.GlassTile(glyph, name, hint, size=size, width=size + 28)
+        tile.setProperty("app", key)
+        tile.installEventFilter(self.drag)
+
+        def launch(_=False):
+            self.opened.emit(key, tile)
+            self.close_folder()
+        tile.clicked.connect(launch)
+        return tile
+
+    def build(self):
+        for tile in self.tiles:
+            self.grid.removeWidget(tile)
+            tile.hide()
+            tile.deleteLater()
+        self.tiles = []
+        for i, item in enumerate(self.items):
+            if isinstance(item, dict):
+                tile = homegrid.FolderTile(item["name"], [self.apps[k][0] for k in item["apps"]], self.size_px, self.size_px + 28)
+                tile.installEventFilter(self.drag)
+                tile.clicked.connect(lambda _=False, n=i: self.open_folder(n))
+            else:
+                tile = self.app_tile(item)
+            tile.setProperty("item", i)
+            tile.setParent(self.panel)
+            tile.show()
+            self.tiles.append(tile)
+        self.place()
+
     def place(self):
         while self.grid.count():
             self.grid.takeAt(0)
+        width = self.size_px + 28
+        filled = min(self.columns, len(self.tiles))             # короткий ряд встаёт по центру
         for column in range(MAX_COLUMNS):
-            used = column < self.columns
-            self.grid.setColumnMinimumWidth(column, CELL if used else 0)
-            self.grid.setColumnStretch(column, 1 if used else 0)
-        for i, key in enumerate(self.order):
-            self.grid.addWidget(self.tiles[key], i // self.columns, i % self.columns)
-        rows = (len(self.order) + self.columns - 1) // self.columns
-        self.panel.setFixedHeight(rows * 92 + (rows - 1) * 10 + 8)
+            self.grid.setColumnMinimumWidth(column, width + 8 if column < filled else 0)
+        self.grid.setAlignment(Qt.AlignHCenter)
+        for i, tile in enumerate(self.tiles):
+            self.grid.addWidget(tile, i // self.columns, i % self.columns)
+        rows = max(1, (len(self.tiles) + self.columns - 1) // self.columns)
+        self.panel.setFixedHeight(rows * (self.size_px + 36) + (rows - 1) * 10 + 8)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        columns = max(MIN_COLUMNS, min(MAX_COLUMNS, self.width() // 94))
-        if columns != self.columns:
-            self.columns = columns
-            self.place()
+        self.fit()
+        if self.folder:
+            self.folder.setGeometry(self.rect())
+            self.folder.place()
 
-    def drop(self, key, pos):
+    def fit(self):
+        """Самый крупный размер, при котором все значки помещаются под заголовком."""
+        room = self.height() - 24
+        for size in SIZES:
+            columns = max(1, min(MAX_COLUMNS, (self.width() - 8) // (size + 36)))
+            rows = max(1, (len(self.items) + columns - 1) // columns)
+            if rows * (size + 46) <= room:
+                break
+        if (size, columns) != (self.size_px, self.columns):
+            rebuild = size != self.size_px
+            self.size_px, self.columns = size, columns
+            self.build() if rebuild else self.place()
+
+    def open_folder(self, index):
+        self.close_folder()
+        self.folder = homegrid.FolderView(self, index)
+
+    def close_folder(self):
+        if self.folder:
+            folder, self.folder = self.folder, None
+            folder.hide()
+            folder.deleteLater()
+
+    def drop(self, tile, pos):
         """pos — глобальная точка, где отпустили значок."""
+        if self.folder and self.folder.isAncestorOf(tile):
+            self.folder.drop(tile, pos)
+            return
         if not self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
             return
-        for other, tile in self.tiles.items():
-            if other != key and tile.rect().contains(tile.mapFromGlobal(pos)):
-                if homegrid.move(self.order, key, self.order.index(other)):
-                    self.place()
-                    self.save_order()
-                return
+        src = tile.property("item")
+        for dst, target in enumerate(self.tiles):
+            local = target.mapFromGlobal(pos)
+            if dst == src or not target.rect().contains(local):
+                continue
+            centre = abs(local.x() - target.width() / 2) <= self.size_px * 0.36 and self.size_px * 0.18 <= local.y() <= self.size_px * 0.86      # прямо на значок — в папку
+            if centre and not isinstance(self.items[src], dict):
+                self.commit(homegrid.put_into(self.items, src, dst, self.category(self.items[dst])))
+            else:
+                self.commit(homegrid.move(self.items, src, dst))
+            return
+
+    def category(self, item):
+        if isinstance(item, str):
+            for title, _cols, items in self.groups:
+                if len(items) > 1 and any(key == item for key, *_ in items):
+                    return title
+        return "Папка"
 
     def reset_order(self):
-        self.order = homegrid.arrange(self.groups, {})
-        self.place()
-        self.save_order()
+        self.close_folder()
+        self.commit(homegrid.default_layout(self.groups))
 
-    def save_order(self):
-        self.cfg.home_order = {"all": list(self.order)}
+    def commit(self, items, keep_folder=False):
+        """Новая раскладка: запомнить и перерисовать."""
+        self.items = homegrid.tidy(items)
+        self.cfg.home_order = {"items": self.items}
         self.cfg.save()
+        if not keep_folder:
+            before = self.size_px
+            self.fit()                          # значков стало больше или меньше
+            if self.size_px == before:
+                self.build()
+        else:
+            for tile, item in zip(self.tiles, self.items):
+                if isinstance(item, dict):
+                    tile.text_ru = item["name"]
+                    tile.update()
         self.update()
 
     def _burst(self):
@@ -327,23 +439,17 @@ class Home(QWidget):
         self.wait.stop()
         self.step.stop()
         self.strips = []
+        self.close_folder()
         super().hideEvent(e)
 
     def paintEvent(self, _):
         p = QPainter(self)
         # самолёт во весь экран, чуть приглушён, чтобы значки читались
-        draw_plane(p, QRectF(0, 30, self.width(), self.height() - 40), 0.72 if theme.NAME == "dark" else 0.6, self.strips)
-
-    def set_ic(self, state: str) -> None:
-        self.ic_state = state
-        text = {"ok": "IC: пройдёте (оценка)", "warn": "IC: есть риск", "bad": "IC: не пройдёте (оценка)",
-                "unknown": "IC: неизвестно"}[state]
-        self.ic.setText("●  " + tr(text))
-        color = theme.C[{"ok": "ok", "warn": "warn", "bad": "bad", "unknown": "idle"}[state]]
-        self.ic.setStyleSheet(f"color: {color}; font-weight: 600; padding: 4px 14px;")
+        if not wallpaper.current:                        # обои по умолчанию — самолёт
+            draw_plane(p, QRectF(0, 30, self.width(), self.height() - 40), 0.72 if theme.NAME == "dark" else 0.6, self.strips)
 
     def retheme(self) -> None:
-        self.set_ic(self.ic_state)
+        self.close_folder()
         self.update()
 
 
@@ -352,6 +458,7 @@ def paint_background(p: QPainter, size: QSize, plane_alpha: float = 0.0) -> None
     g.setColorAt(0, QColor(theme.C["bg1"]))
     g.setColorAt(1, QColor(theme.C["bg2"]))
     p.fillRect(QRect(QPoint(0, 0), size), g)
+    wallpaper.paint(p, size, 1.0 - min(1.0, plane_alpha))     # обои только под главной
     if plane_alpha > 0:                # на рабочих страницах самолёт едва виден за стеклом, в пределах панели
         draw_plane(p, QRectF(250, 100, size.width() - 310, size.height() - 160), 0.09 * plane_alpha)
 

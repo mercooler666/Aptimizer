@@ -15,17 +15,23 @@ local ok, err = pcall(function()
 		local f = io.open(dir .. "cmd_keys.txt", "wb")
 		if f then f:write(string.format("%d.%d %s", os.time(), count, word)); f:close() end
 	end
+	local panel
 	local function create()
-		local panel = Window.new(0, 0, 1, 1, "")
+		local ok, mine = pcall(dofile, dir .. "keys.lua")          -- keys chosen in Aptimizer
+		mine = ok and type(mine) == "table" and mine or {}
+		if panel then panel:setVisible(false) end
+		panel = Window.new(0, 0, 1, 1, "")
 		panel:setSkin(Skin.windowSkinChatMin())
 		panel:setSize(0, 0)
 		for _, k in ipairs(KEYS) do
 			local word = k[1]
-			panel:addHotKeyCallback(k[2], function() send(word) end)
+			local key = type(mine[word]) == "string" and mine[word] or k[2]
+			pcall(panel.addHotKeyCallback, panel, key, function() send(word) end)
 		end
 		panel:setVisible(true)
 	end
 	DCS.setUserCallbacks({
+		onSimulationStart = function() tried = false end,        -- changed keys apply at the next mission
 		onSimulationFrame = function()
 			if tried then return end
 			tried = true

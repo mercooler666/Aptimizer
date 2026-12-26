@@ -1,42 +1,120 @@
-"""Главная: значки приложений можно переставлять мышью. Здесь порядок и само перетаскивание."""
+"""Главная как на телефоне: значки и папки. Здесь порядок, перетаскивание и открытая папка.
+
+Элемент списка — ключ приложения или папка {"name": …, "apps": [ключи]}.
+"""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt
-from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QLabel, QMenu
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QInputDialog, QLabel, QLineEdit,
+                               QMenu, QVBoxLayout, QWidget)
 
+from . import theme, tiles
 from .i18n import tr
 
-def arrange(groups, saved: dict) -> list[str]:
-    """Ключи приложений одним списком с учётом сохранённого порядка: новые встают в конец, исчезнувшие забываются."""
-    known = [key for _title, _cols, items in groups for key, *_ in items]
-    keys = saved.get("all")
-    if not isinstance(keys, list):                       # порядок, сохранённый ещё по группам
-        keys = [k for title, _cols, _items in groups if isinstance(saved.get(title), list) for k in saved[title]]
-    order = [k for k in dict.fromkeys(k for k in keys if isinstance(k, str)) if k in known]
-    return order + [k for k in known if k not in order]
+
+# ---------------------------------------------------------------- порядок
+def default_layout(groups) -> list:
+    """По папке на категорию; категория из одного приложения — просто значок."""
+    return [{"name": title, "apps": [k for k, *_ in items]} if len(items) > 1 else items[0][0]
+            for title, _cols, items in groups]
 
 
-def move(order: list[str], key: str, index: int) -> bool:
-    """Ставит key на место index, остальные сдвигаются."""
-    if key not in order or order.index(key) == index:
+def load(groups, saved: dict) -> list:
+    """Сохранённая раскладка: лишнее выбрасывается, новые приложения добавляются, пустые папки исчезают."""
+    raw = saved.get("items")
+    if not isinstance(raw, list):
+        return default_layout(groups)
+    known = [k for _title, _cols, items in groups for k, *_ in items]
+    used: set = set()
+
+    def take(key):
+        if isinstance(key, str) and key in known and key not in used:
+            used.add(key)
+            return True
         return False
-    order.remove(key)
-    order.insert(index, key)
-    return True
+
+    out = []
+    for item in raw:
+        if isinstance(item, dict) and isinstance(item.get("apps"), list):
+            out.append({"name": str(item.get("name") or "Папка")[:40], "apps": [k for k in item["apps"] if take(k)]})
+        elif take(item):
+            out.append(item)
+    return tidy(out + [k for k in known if k not in used])
+
+
+def tidy(items: list) -> list:
+    """Папка с одним приложением превращается в значок, пустая убирается."""
+    out = []
+    for item in items:
+        if isinstance(item, dict) and len(item["apps"]) < 2:
+            out += item["apps"]
+        else:
+            out.append(item)
+    return out
+
+
+def move(items: list, src: int, dst: int) -> list:
+    out = list(items)
+    out.insert(dst, out.pop(src))
+    return out
+
+
+def put_into(items: list, src: int, dst: int, name: str) -> list:
+    """Значок src кладётся на значок или папку dst. Папку в папку положить нельзя."""
+    key, target = items[src], items[dst]
+    if src == dst or isinstance(key, dict):
+        return items
+    folder = ({"name": target["name"], "apps": target["apps"] + [key]} if isinstance(target, dict)
+              else {"name": name, "apps": [target, key]})
+    return [folder if i == dst else item for i, item in enumerate(items) if i != src]
+
+
+def take_out(items: list, folder: int, key: str) -> list:
+    """Значок вынимается из папки и встаёт сразу после неё."""
+    box = items[folder]
+    rest = {"name": box["name"], "apps": [k for k in box["apps"] if k != key]}
+    return tidy(items[:folder] + [rest, key] + items[folder + 1:])
+
+
+# ---------------------------------------------------------------- виджеты
+class FolderTile(tiles.GlassTile):
+    """Значок папки: стекло с уменьшенными значками внутри."""
+
+    def __init__(self, name: str, glyphs: list[str], size: int, width: int):
+        super().__init__("", name, "", size=size, width=width)
+        self.glyphs = glyphs
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        hot = self.underMouse() or self.hasFocus()
+        x = (self.width() - self.side) / 2
+        box = QRectF(x, 2 + (1 if self.isDown() else 0), self.side, self.side)
+        shape = tiles.squircle(box)
+        dark = theme.NAME == "dark"
+        p.fillPath(shape, QColor(255, 255, 255, 62 if hot else 40) if dark else QColor(20, 24, 34, 60 if hot else 38))
+        p.strokePath(shape, QPen(QColor(255, 255, 255, 150), 1.2))
+        mini = int((self.side - 16) / 3)
+        for i, glyph in enumerate(self.glyphs[:9]):
+            pm = tiles.icon_pixmap(glyph, mini, False, self.devicePixelRatioF())
+            step = mini + 3
+            p.drawPixmap(QPointF(box.x() + 5 + (i % 3) * step - 8, box.y() + 5 + (i // 3) * step - 8), pm)
+        self.draw_caption(p, hot)
 
 
 class DragSort(QObject):
-    """Фильтр событий значков: короткое нажатие открывает приложение, протяжка — переносит значок."""
+    """Фильтр событий значков: короткое нажатие открывает, протяжка переносит."""
 
     def __init__(self, home):
         super().__init__(home)
-        self.home, self.key, self.start, self.ghost = home, None, QPoint(), None
+        self.home, self.tile, self.start, self.ghost = home, None, QPoint(), None
 
     def eventFilter(self, tile, e):
         kind = e.type()
         if kind == QEvent.MouseButtonPress and e.button() == Qt.LeftButton:
-            self.key, self.start = tile.property("app"), e.globalPosition().toPoint()
-        elif kind == QEvent.MouseMove and self.key and e.buttons() & Qt.LeftButton:
+            self.tile, self.start = tile, e.globalPosition().toPoint()
+        elif kind == QEvent.MouseMove and self.tile is tile and e.buttons() & Qt.LeftButton:
             pos = e.globalPosition().toPoint()
             if self.ghost is None and (pos - self.start).manhattanLength() < QApplication.startDragDistance():
                 return False
@@ -45,13 +123,13 @@ class DragSort(QObject):
             self.ghost.move(self.home.mapFromGlobal(pos) - QPoint(self.ghost.width() // 2, 30))
             return True
         elif kind == QEvent.MouseButtonRelease and e.button() == Qt.LeftButton:
-            key, self.key = self.key, None
+            self.tile = None
             if self.ghost is not None:
                 self.ghost.deleteLater()
                 self.ghost = None
                 tile.setGraphicsEffect(None)
                 tile.setDown(False)                         # без этого отпускание считалось бы щелчком
-                self.home.drop(key, e.globalPosition().toPoint())
+                self.home.drop(tile, e.globalPosition().toPoint())
                 return True
         return False
 
@@ -68,7 +146,120 @@ class DragSort(QObject):
         tile.setGraphicsEffect(dim)
 
 
-def reset_menu(home, pos: QPoint) -> None:
+class FolderView(QWidget):
+    """Открытая папка поверх главной: щелчок мимо или Esc закрывает, значок можно вытащить наружу."""
+
+    COLUMNS = 4
+
+    def __init__(self, home, index: int):
+        super().__init__(home)
+        self.home, self.index = home, index
+        folder = home.items[index]
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.panel = QWidget(self)
+        v = QVBoxLayout(self.panel)
+        v.setContentsMargins(20, 14, 20, 18)
+        v.setSpacing(12)
+        self.title = QLineEdit(tr(folder["name"]))
+        self.title.setAlignment(Qt.AlignCenter)
+        self.title.setMaxLength(40)
+        self.title.setFocusPolicy(Qt.ClickFocus)
+        self.title.setToolTip(tr("Название папки: щёлкните, чтобы изменить"))
+        self.title.setStyleSheet(f"background: transparent; border: none; font-size: 20px; font-weight: 700; color: {theme.C['strong']};")
+        self.title.editingFinished.connect(self.rename)
+        v.addWidget(self.title)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(10)
+        self.tiles = {}
+        for i, key in enumerate(folder["apps"]):
+            tile = self.tiles[key] = home.app_tile(key, 72)
+            grid.addWidget(tile, i // self.COLUMNS, i % self.COLUMNS)
+        v.addLayout(grid)
+        self.setGeometry(home.rect())
+        self.place()
+        self.show()
+        self.raise_()
+        self.setFocus()
+
+    def place(self):
+        hint = self.panel.layout().totalSizeHint()
+        self.panel.setFixedSize(max(360, hint.width()), hint.height())
+        self.panel.move((self.width() - self.panel.width()) // 2, (self.height() - self.panel.height()) // 2)
+
+    def contextMenuEvent(self, e):
+        key = next((k for k, t in self.tiles.items() if t.rect().contains(t.mapFromGlobal(e.globalPos()))), None)
+        if key and self.home.dock:
+            menu = QMenu(self)
+            dock = self.home.dock
+            menu.addAction(tr("Открепить из Dock" if dock.pinned(key) else "Закрепить в Dock"), lambda: dock.toggle(key))
+            menu.exec(e.globalPos())
+
+    def rename(self):
+        folder = self.home.items[self.index]
+        name = self.title.text().strip()
+        if name and name != tr(folder["name"]):
+            folder["name"] = name
+            self.home.commit(self.home.items, keep_folder=True)
+
+    def drop(self, tile, pos):
+        key = tile.property("app")
+        if not self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
+            self.home.close_folder()
+            self.home.commit(take_out(self.home.items, self.index, key))
+            return
+        apps = self.home.items[self.index]["apps"]
+        for other, target in self.tiles.items():
+            if other != key and target.rect().contains(target.mapFromGlobal(pos)):
+                self.home.items[self.index]["apps"] = move(apps, apps.index(key), apps.index(other))
+                index = self.index
+                self.home.close_folder()
+                self.home.commit(self.home.items)
+                self.home.open_folder(index)
+                return
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        dark = theme.NAME == "dark"
+        p.fillRect(self.rect(), QColor(0, 0, 0, 120) if dark else QColor(255, 255, 255, 110))
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.panel.geometry()), 34, 34)
+        p.fillPath(path, QColor(34, 34, 40, 232) if dark else QColor(246, 247, 250, 238))
+        p.strokePath(path, QPen(QColor(255, 255, 255, 70 if dark else 220), 1.2))
+
+    def mousePressEvent(self, e):
+        if not self.panel.geometry().contains(e.position().toPoint()):
+            self.home.close_folder()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.home.close_folder()
+        else:
+            super().keyPressEvent(e)
+
+
+def context_menu(home, pos: QPoint) -> None:
+    """Правая кнопка по значкам: переименовать или разобрать папку, вернуть группировку по категориям."""
     menu = QMenu(home)
-    menu.addAction(tr("Вернуть стандартное расположение значков"), home.reset_order)
+    tile = home.panel.childAt(home.panel.mapFromGlobal(pos))
+    index = tile.property("item") if tile else None
+    key = tile.property("app") if tile else None
+    if key and home.dock:
+        menu.addAction(tr("Открепить из Dock" if home.dock.pinned(key) else "Закрепить в Dock"), lambda: home.dock.toggle(key))
+        menu.addSeparator()
+    if index is not None and isinstance(home.items[index], dict):
+        folder = home.items[index]
+
+        def rename():
+            name, ok = QInputDialog.getText(home, tr("Переименовать папку"), tr("Название:"), text=tr(folder["name"]))
+            if ok and name.strip():
+                folder["name"] = name.strip()[:40]
+                home.commit(home.items)
+
+        menu.addAction(tr("Переименовать папку"), rename)
+        menu.addAction(tr("Разгруппировать"),
+                       lambda: home.commit(home.items[:index] + folder["apps"] + home.items[index + 1:]))
+        menu.addSeparator()
+    menu.addAction(tr("Сгруппировать по категориям"), home.reset_order)
     menu.exec(pos)

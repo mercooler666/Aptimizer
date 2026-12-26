@@ -19,6 +19,12 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.8
+
+- **Frameless Apple-style window:** a Dynamic Island that shows the Integrity Check state (hover to open, click to go to the fix), a Dock with pinned apps, folders and wallpapers on the home screen.
+- **Updates app:** the download icon in the Dock shows how many updates are waiting and lists them, with one button to update everything installed.
+- **CineCam 1.1.0:** the hotkeys can be changed in the app.
+
 ## New in 0.9.0
 - New glass look, a home screen of app icons and a side menu you can hide (Ctrl+B).
 - **Integrity check estimate** on the home screen, and a **DCS repair** page that says what it will fix or delete, backs it up and can undo it.

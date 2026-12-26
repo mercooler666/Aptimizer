@@ -11,6 +11,9 @@ from PySide6.QtWidgets import QDoubleSpinBox, QFrame, QGridLayout, QListWidget, 
 from . import theme
 from .core import cinecam
 from .core.config import backup_dir
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QKeySequenceEdit
+
 from .ui_common import *  # noqa: F403
 
 # силуэт F-15: (вперёд, вправо) и (вперёд, вверх), метры
@@ -401,7 +404,12 @@ class CineCamPage(QWidget):
         right.addStretch()
         self.status = label("", "muted", True)
         right.addWidget(self.status)
-        right.addWidget(label("Свободная камера включается при пуске (если нет — F11). Ctrl+Shift+P — пуск и стоп, N / M — следующий и предыдущий, U / J — быстрее и медленнее.", "muted", True))
+        self.keys_note = label("", "muted", True)
+        right.addWidget(self.keys_note)
+        keys_b = QPushButton("Горячие клавиши…")
+        keys_b.clicked.connect(self.edit_keys)
+        right.addWidget(keys_b)
+        self.show_keys()
         inst = QHBoxLayout()
         self.install_b = QPushButton("Установить")
         self.install_b.clicked.connect(self.install)
@@ -429,6 +437,47 @@ class CineCamPage(QWidget):
         self.poll.setInterval(500)
         self.poll.timeout.connect(self.check)
         self.refill(0)
+
+    # ---- горячие клавиши
+    def show_keys(self):
+        keys = cinecam.load_keys()
+        self.keys_note.setText(tr("Свободная камера включается при пуске (если нет — F11).") + "\n" +
+                               "\n".join(f"{tr(name)}: {keys[a]}" for a, name, _ in cinecam.ACTIONS))
+
+    def edit_keys(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(tr("Горячие клавиши камеры"))
+        form = QFormLayout(dialog)
+        form.addRow(label("Щёлкните по полю и нажмите сочетание. Подходят буквы, цифры, F1–F12, стрелки, Home и End.", "muted", True))
+        keys, fields = cinecam.load_keys(), {}
+        for action, name, _default in cinecam.ACTIONS:
+            fields[action] = QKeySequenceEdit(QKeySequence(keys[action]))
+            form.addRow(tr(name), fields[action])
+        buttons = QDialogButtonBox()
+        save = buttons.addButton(tr("Сохранить"), QDialogButtonBox.AcceptRole)
+        reset = buttons.addButton(tr("По умолчанию"), QDialogButtonBox.ResetRole)
+        buttons.addButton(tr("Отмена"), QDialogButtonBox.RejectRole)
+        form.addRow(buttons)
+        reset.clicked.connect(lambda: [fields[a].setKeySequence(QKeySequence(d)) for a, _n, d in cinecam.ACTIONS])
+        buttons.rejected.connect(dialog.reject)
+
+        def accept():
+            chosen = {a: cinecam.dcs_key(f.keySequence().toString().split(",")[0]) for a, f in fields.items()}
+            if not all(chosen.values()):
+                warn(dialog, "Такое сочетание назначить нельзя.")
+            elif len(set(chosen.values())) != len(chosen):
+                warn(dialog, "Два действия не могут быть на одном сочетании.")
+            else:
+                try:
+                    cinecam.save_keys(chosen, self.cfg.user)
+                except OSError as e:
+                    warn(dialog, str(e))
+                    return
+                dialog.accept()
+        save.clicked.connect(accept)
+        if dialog.exec():
+            self.show_keys()
+            info(self, "Сохранено. Новые клавиши заработают со следующей миссии.")
 
     # ---- список
     def refill(self, row):

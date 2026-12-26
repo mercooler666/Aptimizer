@@ -227,6 +227,7 @@ class ICPage(QWidget):
         super().__init__()
         self.cfg = cfg
         self.busy = False
+        self.found: list = []
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 24, 28, 24)
         v.setSpacing(10)
@@ -255,6 +256,7 @@ class ICPage(QWidget):
     def show_result(self, found, err):
         self.busy = False
         state = "unknown" if err else ic.verdict(found)
+        self.found = list(found or [])      # краткое описание для индикатора в чёлке
         text, color = VERDICT[state]
         self.head.setText("● " + tr(text))
         self.head.setStyleSheet(f"font-size: 17px; font-weight: 600; color: {theme.C[color]};")

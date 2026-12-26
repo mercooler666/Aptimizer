@@ -1,0 +1,120 @@
+"""Раздел «Обновления»: что из установленного отстало, и кнопка обновить."""
+from __future__ import annotations
+
+from . import ui_hub, updates
+from .core import updater
+from .ui_common import *  # noqa: F403
+
+
+def install(cfg: Config, target: str) -> None:
+    """Обновляет один пункт из списка. Выполняется в фоне."""
+    if target.startswith(("phone_", "lights", "cinecam")):
+        ui_hub.apply(cfg, target, True)
+
+
+class UpdatesPage(QWidget):
+    opened = Signal(str)
+    counted = Signal(int)        # сколько обновлений ждёт — для значка в Dock
+
+    def __init__(self, cfg: Config):
+        super().__init__()
+        self.cfg, self.found, self.busy, self.checked = cfg, [], False, False
+        v = QVBoxLayout(self)
+        v.setContentsMargins(28, 24, 28, 20)
+        v.setSpacing(10)
+        v.addWidget(label("Обновления", "title"))
+        v.addWidget(label("Приложение и установленные моды, для которых вышла новая версия.", "muted", True))
+        self.area, self.rows = scroll_list()
+        v.addWidget(self.area, 1)
+        self.note = label("", "muted", True)
+        v.addWidget(self.note)
+        h = QHBoxLayout()
+        self.check_b = QPushButton("Проверить обновления")
+        self.check_b.clicked.connect(self.check)
+        self.all_b = QPushButton("Обновить всё")
+        self.all_b.setObjectName("primary")
+        self.all_b.clicked.connect(lambda: self.run([f for f in self.found if f[4] != "app"]))
+        h.addWidget(self.check_b)
+        h.addStretch()
+        h.addWidget(self.all_b)
+        v.addLayout(h)
+        self.render()
+
+    def set_found(self, found):
+        self.found, self.checked = list(found), True
+        self.counted.emit(len(self.found))
+        if not self.busy:
+            self.render()
+
+    def render(self, message=""):
+        clear_layout(self.rows)
+        for page, name, have, new, target in self.found:
+            row = QFrame()
+            row.setObjectName("row")
+            h = QHBoxLayout(row)
+            h.setContentsMargins(14, 10, 14, 10)
+            text = QVBoxLayout()
+            text.setSpacing(2)
+            text.addWidget(label(tr(name), wrap=True))
+            text.addWidget(label(f"v{have} → v{new}", "desc"))
+            h.addLayout(text, 1)
+            if target != "app":
+                show = QPushButton("Открыть")
+                show.clicked.connect(lambda _=False, k=page: self.opened.emit(k))
+                h.addWidget(show)
+            do = QPushButton("Скачать" if target == "app" else "Обновить")
+            do.setEnabled(not self.busy)
+            do.clicked.connect(lambda _=False, f=(page, name, have, new, target): self.run([f]))
+            h.addWidget(do)
+            self.rows.insertWidget(self.rows.count() - 1, row)
+        self.all_b.setEnabled(not self.busy and any(f[4] != "app" for f in self.found))
+        self.check_b.setEnabled(not self.busy)
+        self.note.setText(message or ("" if self.found else tr("Всё обновлено." if self.checked else "Нажмите «Проверить обновления».")))
+
+    def check(self):
+        if self.busy:
+            return
+        self.busy = True
+        self.render(tr("Проверяю…"))
+
+        def done(found, error):
+            self.busy = False
+            if error is None:
+                self.set_found(found)
+            else:
+                self.render(str(error))
+        run_async(lambda: updates.check(self.cfg), done)
+
+    def run(self, items):
+        if self.busy or not items:
+            return
+        if items[0][4] == "app":                        # программу скачивают со страницы релиза
+            QDesktopServices.openUrl(QUrl(updater.RELEASES_URL))
+            return
+        self.busy = True
+        self.render(tr("Обновляю… не запускайте DCS."))
+
+        def work():
+            errors = []
+            for _page, name, _have, _new, target in items:
+                try:
+                    install(self.cfg, target)
+                except Exception as e:  # noqa: BLE001 — один неудачный мод не должен останавливать остальные
+                    errors.append(f"{tr(name)}: {tr(str(e).splitlines()[0] if str(e) else type(e).__name__)}")
+            return errors, updates.check(self.cfg)
+
+        def done(result, error):
+            self.busy = False
+            if error is not None:
+                self.render(str(error))
+                return
+            errors, found = result
+            self.set_found(found)
+            if errors:
+                warn(self, "\n".join(errors))
+        run_async(work, done)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.checked:
+            self.check()

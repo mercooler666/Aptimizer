@@ -1,6 +1,6 @@
 -- Aptimizer CineCam: plays camera shots prepared in Aptimizer. Runs in the Export environment.
 -- The launcher does all the curve maths and writes dense samples; this file only replays them.
-local VERSION = "1.0.0"
+local VERSION = "1.1.0"
 
 local lfs = require("lfs")
 local DIR = lfs.writedir() .. "Config/AptimizerCineCam/"

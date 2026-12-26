@@ -1,0 +1,145 @@
+"""Уведомление справа сверху: вышло обновление установленного мода."""
+from __future__ import annotations
+
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation
+
+from . import __version__
+from .core import cinecam, lights, mymods, updater
+from .ui_common import *  # noqa: F403
+
+EVERY = 60 * 60 * 1000
+
+
+def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
+    """(куда вести, название, стоит, вышла, что обновлять) — только для того, что установлено. Выполняется в фоне, молчит без сети."""
+    found, user = [], cfg.user
+    if not user:
+        return found
+
+    def attempt(fn):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001 — нет сети или репозиторий недоступен: просто без уведомления
+            pass
+
+    def phones():
+        have = [k for k in mymods.MODS if k in mymods.installed(user)]
+        if have:
+            new = mymods.latest().version
+            for key in have:
+                old = mymods.version(user, key)
+                if old and new and old != new:
+                    name = "iPhone Duo — F-15C" if key == "f15" else "iPhone Duo — MiG-29A"
+                    found.append(("phone_" + key, name, old, new, "phone_" + key))
+
+    def garlands():
+        have = lights.installed(user)
+        if have:
+            new = lights.latest().version
+            names = {"lights_f15": "Гирлянда F-15C", "lights_c130": "Гирлянда C-130J", "lights_m2000": "Гирлянда M-2000C"}
+            for key in have:
+                old = lights.version(user, key)
+                if old and new and old != new:
+                    found.append((key, names.get(key, key), old, new, key))
+
+    def camera():
+        if cinecam.installed(user):
+            old, new = cinecam.version(user), cinecam.bundled_version()
+            if old and new and old != new:
+                found.append(("cinecam", "Кинокамера", old, new, "cinecam"))
+
+    def app():
+        release = updater.check(__version__)
+        if release:
+            found.append(("updates", "Aptimizer", __version__, release.version, "app"))
+
+    for source in (app, phones, garlands, camera):
+        attempt(source)
+    return found
+
+
+class Toast(QFrame):
+    """Стеклянная карточка: выезжает из-за правого края, щелчок по строке ведёт к моду."""
+    opened = Signal(str)
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.setObjectName("card")
+        self.setFixedWidth(330)
+        self.setAttribute(Qt.WA_StyledBackground)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(16, 12, 12, 12)
+        v.setSpacing(6)
+        head = QHBoxLayout()
+        head.addWidget(label("Вышло обновление", "cardtitle"))
+        head.addStretch()
+        close = QPushButton("✕")
+        close.setObjectName("icon")
+        close.setFixedSize(28, 28)
+        close.setStyleSheet("padding: 0; min-width: 28px; min-height: 28px; border-radius: 14px;")
+        close.setCursor(Qt.PointingHandCursor)
+        close.setAccessibleName("Close")
+        close.clicked.connect(self.dismiss)
+        head.addWidget(close)
+        v.addLayout(head)
+        self.rows = QVBoxLayout()
+        self.rows.setSpacing(4)
+        v.addLayout(self.rows)
+        self.slide = QPropertyAnimation(self, b"pos", self)
+        self.slide.setDuration(420)
+        self.slide.setEasingCurve(QEasingCurve.OutCubic)
+        self.timer = QTimer(self, singleShot=True, timeout=self.dismiss)
+        self.seen: set = set()
+        self.hide()
+
+    def home_pos(self) -> QPoint:
+        return QPoint(self.parentWidget().width() - self.width() - 16, 98)
+
+    def announce(self, found) -> None:
+        """Показывает только то, о чём ещё не говорили в этом запуске."""
+        fresh = [f for f in found if (f[0], f[1], f[3]) not in self.seen]
+        if not fresh:
+            return
+        self.seen.update((f[0], f[1], f[3]) for f in fresh)
+        while self.rows.count():
+            old = self.rows.takeAt(0).widget()
+            old.hide()
+            old.deleteLater()
+        for page, name, have, new, _target in fresh[:4]:
+            b = QPushButton(f"{tr(name)}\nv{have} → v{new}")
+            b.setStyleSheet("text-align: left; padding: 6px 12px; border-radius: 14px; min-height: 36px;")
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=page: self.go(k))
+            self.rows.addWidget(b)
+        self.adjustSize()
+        start = QPoint(self.parentWidget().width() + 8, self.home_pos().y())
+        self.move(start)
+        self.show()
+        self.raise_()
+        self.slide.stop()
+        self.slide.setStartValue(start)
+        self.slide.setEndValue(self.home_pos())
+        self.slide.start()
+        self.timer.start(15000)
+
+    def go(self, page):
+        self.dismiss()
+        self.opened.emit(page)
+
+    def dismiss(self):
+        self.timer.stop()
+        self.slide.stop()
+        self.hide()
+
+    def enterEvent(self, e):               # пока читают, не прячем
+        self.timer.stop()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.timer.start(6000)
+        super().leaveEvent(e)
+
+    def place(self):
+        if self.isVisible():
+            self.slide.stop()
+            self.move(self.home_pos())

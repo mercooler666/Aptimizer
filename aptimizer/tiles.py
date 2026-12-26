@@ -182,6 +182,23 @@ def _glyph(p: QPainter, key: str) -> None:
         line(7.5, 11, 12, 15.5, 2.6)
         line(16.5, 11, 12, 15.5, 2.6)
         line(5, 20, 19, 20, 2.6)
+    elif key == "gear":
+        for i in range(8):
+            a = math.radians(i * 45)
+            line(12 + 6 * math.cos(a), 12 + 6 * math.sin(a), 12 + 8.6 * math.cos(a), 12 + 8.6 * math.sin(a), 3.4)
+        dot(12, 12, 6.6)
+        dot(12, 12, 2.8, QColor(52, 52, 58))
+    elif key == "house":
+        roof = _chain(3.5, 11.5, 12, 4, 20.5, 11.5)
+        p.strokePath(roof, QPen(QColor(255, 255, 255), 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        line(6.5, 11.5, 6.5, 20, 2.6)
+        line(17.5, 11.5, 17.5, 20, 2.6)
+        line(6.5, 20, 17.5, 20, 2.6)
+    elif key == "hw":
+        line(5, 6, 5, 18, 2.8)
+        line(12, 6, 12, 18, 2.8)
+        line(5, 12, 12, 12, 2.8)
+        p.strokePath(_chain(14.5, 6, 16, 18, 17.8, 11, 19.6, 18, 21, 6), QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     elif key == "brain":
         for x, y, r in ((8.6, 8, 4.4), (15.4, 8, 4.4), (6.8, 13.6, 4.2), (17.2, 13.6, 4.2), (9.6, 17, 3.8), (14.4, 17, 3.8)):
             dot(x, y, r)
@@ -292,8 +309,11 @@ class GlassTile(_Button):
         p.drawPixmap(QPointF(x - 8, -6 + (1 if self.isDown() else 0)), pm)
         if self.hasFocus():
             p.strokePath(squircle(QRectF(x - 3, -1, self.side + 6, self.side + 6)), QPen(QColor(theme.C["glow"]), 1.4))
+        self.draw_caption(p, hot)
+
+    def draw_caption(self, p, hot):
         f = self.font()
-        f.setPixelSize(14 if self.side > 80 else 11)
+        f.setPixelSize(14 if self.side > 80 else 13 if self.side >= 64 else 11)
         p.setFont(f)
         area, flags = QRectF(0, self.side + 5, self.width(), 32), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap
         halo = QColor(0, 0, 0, 170) if theme.NAME == "dark" else QColor(255, 255, 255, 190)
