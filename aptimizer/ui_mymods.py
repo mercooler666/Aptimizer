@@ -4,7 +4,10 @@ from __future__ import annotations
 from .core import lights, mymods
 from .core.config import backup_dir
 from .logo import ASSETS
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QRectF, QSize
+from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPixmap
+
+from PySide6.QtWidgets import QSizePolicy
 
 from .ui_common import *  # noqa: F403
 
@@ -49,6 +52,40 @@ IC_LOW = ("#7bd88f", "IC: риск низкий — файлы игры и мо�
 IC = {"f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH}
 
 
+class Picture(QWidget):
+    """Главная картинка товара: во всю ширину колонки, с сохранением пропорций и скруглёнными углами."""
+
+    def __init__(self):
+        super().__init__()
+        self.pm = QPixmap()
+        self.setMinimumHeight(180)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
+
+    def show_image(self, pm: QPixmap):
+        self.pm = pm
+        self._fit()
+        self.update()
+
+    def _fit(self):
+        if not self.pm.isNull():
+            self.setMaximumHeight(min(430, round(self.width() * self.pm.height() / self.pm.width())))
+
+    def resizeEvent(self, e):
+        self._fit()
+
+    def paintEvent(self, e):
+        if self.pm.isNull():
+            return
+        size = self.pm.size().scaled(self.size(), Qt.KeepAspectRatio)
+        area = QRectF((self.width() - size.width()) / 2, 0, size.width(), size.height())
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        path = QPainterPath()
+        path.addRoundedRect(area, 14, 14)
+        p.setClipPath(path)
+        p.drawPixmap(area, self.pm, QRectF(self.pm.rect()))
+
+
 class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
@@ -57,24 +94,49 @@ class MyModPage(QWidget):
         self.latest: mymods.Latest | None = None
         self.busy = False
         title, sub, images, features = PAGES[key]
-        v = QVBoxLayout(self)
-        v.setContentsMargins(28, 20, 28, 20)
+        columns = QHBoxLayout(self)
+        columns.setContentsMargins(24, 24, 24, 20)
+        columns.setSpacing(24)
+
+        # слева картинка и миниатюры
+        left = QVBoxLayout()
+        left.setSpacing(10)
+        self.picture = Picture()
+        shots = [QPixmap(str(ASSETS / name)) for name in images]
+        left.addWidget(self.picture, 100)
+        self.thumbs = []
+        if len(shots) > 1:
+            strip = QHBoxLayout()
+            strip.setSpacing(8)
+            for i, pm in enumerate(shots):
+                b = QPushButton()
+                b.setCheckable(True)
+                b.setCursor(Qt.PointingHandCursor)
+                b.setIcon(QIcon(pm.scaled(192, 128, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+                b.setIconSize(QSize(96, 56))
+                b.clicked.connect(lambda _=False, i=i: self.pick(shots, i))
+                self.thumbs.append(b)
+                strip.addWidget(b)
+            strip.addStretch()
+            left.addLayout(strip)
+        left.addStretch(1)
+        columns.addLayout(left, 11)
+        self.pick(shots, 0)
+
+        # справа описание и действия
+        v = QVBoxLayout()
         v.setSpacing(10)
-        v.addLayout(page_header(title, sub))
-        sa, lay = scroll_list()
-        row = QHBoxLayout()
-        for name in images:
-            pic = QLabel()
-            pm = QPixmap(str(ASSETS / name))
-            if not pm.isNull():
-                pic.setPixmap(pm.scaledToHeight(250, Qt.SmoothTransformation))
-            row.addWidget(pic)
-        row.addStretch()
-        lay.insertLayout(lay.count() - 1, row)
+        columns.addLayout(v, 9)
+        head = label(title, "title", True)
+        head.setStyleSheet("font-size: 24px;")
+        v.addWidget(head)
+        v.addWidget(label(sub, "muted", True))
         colour, text = IC[key]
         ic = label(text, "", True)
         ic.setStyleSheet(f"color:{colour}; font-weight:600;")
         v.addWidget(ic)
+        sa, lay = scroll_list()
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         for text in features:
             lay.insertWidget(lay.count() - 1, label("• " + tr(text), wrap=True))
         v.addWidget(sa, 1)
@@ -91,8 +153,16 @@ class MyModPage(QWidget):
         h.addWidget(self.go)
         h.addWidget(self.delete)
         h.addStretch()
-        h.addWidget(page)
         v.addLayout(h)
+        link = QHBoxLayout()
+        link.addWidget(page)
+        link.addStretch()
+        v.addLayout(link)
+
+    def pick(self, shots, i):
+        self.picture.show_image(shots[i])
+        for k, b in enumerate(self.thumbs):
+            b.setChecked(k == i)
 
     def showEvent(self, e):
         super().showEvent(e)
