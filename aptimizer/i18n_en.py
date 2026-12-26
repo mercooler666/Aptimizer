@@ -607,3 +607,10 @@ EN.update({
     'на GitHub: v{v} от {d}': 'on GitHub: v{v} of {d}',
     'Релиз от {d}': 'Released {d}',
 })
+
+EN.update({
+    'Раскладной телефон в стиле «жидкого стекла»: на крышке часы и дата ПК, внутри главный экран, справа вверху LINK16 и время миссии.': 'Foldable phone in a liquid glass style: PC clock and date on the cover, a home screen inside, LINK16 and mission time at the top right.',
+    'Maps: подвижная карта, свои, враги, зоны ПВО, маршрут, масштаб 1–640 км. Карты: Кавказ, Залив, Сирия, Невада, Германия, Марианы.': 'Maps: moving map, friends, enemies, air defence zones, route, 1–640 km zoom. Charts: Caucasus, Gulf, Syria, Nevada, Germany, Marianas.',
+    'Pilots: все игроки сервера и боты с поиском, нажатие показывает на карте. Weather, Airfields, Route, Fuel, Photos. Radio пока не работает.': 'Pilots: every player and bot with search, a tap shows it on the map. Weather, Airfields, Route, Fuel, Photos. Radio does not work yet.',
+    'Camera: пока не работает (чёрный экран). Нажатие на экран переключает 4 пробных источника картинки.': 'Camera: not working yet (black screen). A tap on the screen cycles four test picture sources.',
+})
