@@ -10,7 +10,9 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 
 
 def icon() -> QIcon:
-    return QIcon(str(ASSETS / "icon.png"))
+    ic = QIcon(str(ASSETS / "icon_small.png"))     # мелкие размеры: упрощённый знак
+    ic.addFile(str(ASSETS / "icon.png"))
+    return ic
 
 
 def flag(country: str) -> QIcon:

@@ -32,8 +32,10 @@ Clean shader caches · manage mods · back up your controls · swap DLSS · find
 - Tick several mods to enable or disable them in one go.
 
 ### 📱 My mods
-- **iPhone Duo (Fold)** for the F-15C and the MiG-29A Fulcrum (FF): a page with screenshots and features for each.
-- Install, update and remove straight from the [mod's GitHub releases](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS).
+- **iPhone Duo (Fold)** for the F-15C and the MiG-29A Fulcrum (FF): a page with pictures and features for each.
+  - A foldable phone in a glass style: moving map with DCS charts and 1–640 km zoom, a Pilots app that finds every player and bot and shows them on the map, mission Weather, fuel, airfields, photos, games.
+  - The rear camera does not work yet. Some pictures on the page are preview renders, not game screenshots.
+- Install, update and remove straight from the [mod's GitHub releases](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS). The page shows the date and time of the release.
 
 <img src="docs/mods.png" alt="iPhone Duo page">
 
@@ -56,7 +58,7 @@ Clean shader caches · manage mods · back up your controls · swap DLSS · find
 </div>
 
 ## Updates
-The button in the bottom right corner shows the current version. When a newer release is published, it turns into **Update**: Aptimizer downloads it, checks the SHA-256, replaces the program files and restarts. Your backups stay in place.
+The button in the bottom right corner shows the current version. When a newer release is published, it turns into **Update** with the release date and time: Aptimizer downloads it, checks the SHA-256, replaces the program files and restarts. Your backups stay in place.
 
 ## Getting started
 
