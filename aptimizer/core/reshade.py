@@ -108,9 +108,16 @@ def signed_by_author(path: Path) -> bool:
     return thumb.upper() == THUMBPRINT and status not in ("", "HashMismatch", "NotSigned")
 
 
-def download() -> tuple[str, Path]:
+def uses_addons(game: Path) -> bool:
+    """Есть аддоны — нужна сборка с их полной поддержкой, иначе после обновления они перестанут грузиться."""
+    return any(next((game / d).glob(p), None) for d in DIRS if (game / d).is_dir() for p in ("*.addon32", "*.addon64"))
+
+
+def download(addons: bool = False) -> tuple[str, Path]:
     """(версия, проверенный установщик во временной папке)."""
     version, url = latest()
+    if addons:
+        url = url.replace(".exe", "_Addon.exe")
     dest = Path(tempfile.mkdtemp(prefix="aptimizer_reshade_")) / f"ReShade_Setup_{version}.exe"
     try:
         with _open(url) as r:
@@ -129,7 +136,7 @@ def install(game: Path) -> str:
     exe = game / "bin" / "DCS.exe"
     if not exe.is_file():
         raise mymods.ModsError("DCS.exe не найден — проверьте папку игры в Настройках.")
-    version, setup = download()
+    version, setup = download(uses_addons(game))
     backup = journal.Entry("Файлы ReShade до установки")
     for path in files(game):
         backup.keep(path)
