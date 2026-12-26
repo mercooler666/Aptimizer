@@ -1003,7 +1003,34 @@ EN.update({
     'Гирлянда M-2000C': 'M-2000C lights',
 })
 
-
 EN.update({
     'Горение по умолчанию в полёте пока не проверено.': 'Lit-by-default is not yet tested in flight.',
 })
+
+EN.update({
+    'Что стоит и что обновилось': 'What is installed and what is new',
+    'Установлен: v{have}': 'Installed: v{have}',
+    'Есть обновление: v{have} → v{latest}': 'Update available: v{have} → v{latest}',
+    'Файлы мода пропали (обновление DCS?) — поставьте заново в лаунчере HyperWest': 'The mod files are gone (DCS update?) — install it again in the HyperWest launcher',
+    'Установлен не через лаунчер, версия неизвестна · в каталоге v{latest}': 'Installed without the launcher, version unknown · catalog has v{latest}',
+    'Не установлен · в каталоге v{latest}': 'Not installed · catalog has v{latest}',
+    'Моды автора HyperWest. Здесь видно, что стоит и что обновилось; скачивает и ставит их его лаунчер — доступ по ключу выдаёт автор.': 'Mods by HyperWest. This page shows what is installed and what has an update; their own launcher downloads and installs them — the author grants access by key.',
+    'Открыть HyperWest Launcher': 'Open HyperWest Launcher',
+    'Лаунчер HyperWest не найден на этом компьютере.': 'The HyperWest launcher was not found on this computer.',
+    'Список версий лаунчер HyperWest обновлял {d}. Чтобы проверить новые, откройте его.': 'The HyperWest launcher last updated the version list on {d}. Open it to check for new ones.',
+    'Откройте лаунчер HyperWest один раз, чтобы он загрузил список модов.': 'Open the HyperWest launcher once so it loads the mod list.',
+})
+
+EN.update({
+    'Вернуть стандартное расположение значков': 'Restore the default icon layout',
+    'Значки можно переставлять мышью; правая кнопка — вернуть как было.': 'Drag icons to rearrange them; right click restores the default.',
+})
+
+EN.update({
+    'Обновление: v{have} → v{latest}': 'Update: v{have} → v{latest}',
+    'Файлы пропали': 'Files missing',
+    'Стоит, версия неизвестна': 'Installed, version unknown',
+    'Не установлен · v{latest}': 'Not installed · v{latest}',
+    'Моды автора HyperWest. Здесь видно, что стоит и что обновилось; скачивает и ставит их его лаунчер — доступ по ключу выдаёт автор. Нажмите на мод, чтобы открыть лаунчер.': 'Mods by HyperWest. This page shows what is installed and what has an update; their own launcher downloads and installs them — the author grants access by key. Click a mod to open the launcher.',
+})
+

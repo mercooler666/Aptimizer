@@ -17,6 +17,7 @@ from .ui_dev import DevPage, ICPage
 from .ui_dlss import DlssPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
+from .ui_hyperwest import HyperWestPage
 from .ui_hangar import HangarModPage
 from .ui_liveries import LiveriesPage
 from .ui_extra import BoomPage, SmokePage
@@ -909,7 +910,7 @@ HOME = (("clean", "clean", "Очистка", "Кеши, скриншоты, по
         ("settings", "settings", "Настройки", "Язык и пути к DCS"))
 FOLDERS = {
     "mods": ("Моды", (("modsaved", "mods", "Saved Games", ""), ("modlib", "mods", "Библиотека", ""),
-                      ("apache", "mods", "Apache mods", ""), ("liveries", "livery", "Ливреи", ""))),
+                      ("apache", "mods", "Apache mods", ""), ("hyperwest", "mods", "HyperWest", ""), ("liveries", "livery", "Ливреи", ""))),
     "apmods": ("Apache mods", (("apache_back", "mods", "← Apache mods", ""), ("phone_f15", "phone", "iPhone F-15", ""),
                                ("phone_mig29", "phone", "MiG-29", ""), ("lights_f15", "bulb", "Гирлянда F-15", ""),
                                ("lights_c130", "bulb", "Гирлянда C-130", ""), ("lights_m2000", "bulb", "Mirage 2000", ""), ("cinecam", "camera", "Камера", ""),
@@ -984,7 +985,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
+        self.pages = {"hyperwest": HyperWestPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
@@ -1038,7 +1039,7 @@ class MainWindow(QWidget):
         return self.side
 
     def _home(self):
-        home = Home(GROUPS)
+        home = Home(GROUPS, self.cfg)
         home.opened.connect(self.go)
         return home
 

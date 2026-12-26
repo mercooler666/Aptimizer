@@ -7,7 +7,7 @@ from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, 
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from . import logo, theme, tiles
+from . import homegrid, logo, theme, tiles
 from .i18n import tr
 from .ui_common import QLabel, QPushButton, label
 
@@ -186,7 +186,7 @@ class Home(QWidget):
     opened = Signal(str, object)
     opened_ic = Signal()
 
-    def __init__(self, groups):
+    def __init__(self, groups, cfg):
         super().__init__()
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 0, 2, 4)
@@ -206,6 +206,10 @@ class Home(QWidget):
         h = QHBoxLayout(self.panel)
         h.setContentsMargins(10, 12, 10, 6)
         h.setSpacing(8)
+        self.cfg, self.groups = cfg, groups
+        self.order = homegrid.arrange(groups, cfg.home_order)
+        self.drag = homegrid.DragSort(self)
+        self.boxes, self.grids, self.tiles = [], [], {}
         for title, cols, items in groups:
             box = QVBoxLayout()
             box.setSpacing(2)
@@ -214,13 +218,24 @@ class Home(QWidget):
             grid = QGridLayout()
             grid.setHorizontalSpacing(0)
             grid.setVerticalSpacing(2)
-            for i, (key, glyph, name, hint) in enumerate(items):
+            for column in range(cols):
+                grid.setColumnMinimumWidth(column, 68)
+                grid.setColumnStretch(column, 1)
+            for key, glyph, name, hint in items:
                 tile = tiles.GlassTile(glyph, name, hint, size=50, width=68)
+                tile.setProperty("app", key)
+                tile.installEventFilter(self.drag)
                 tile.clicked.connect(lambda _=False, k=key, w=tile: self.opened.emit(k, w))
-                grid.addWidget(tile, i // cols, i % cols)
+                self.tiles[key] = tile
             box.addLayout(grid)
             box.addStretch()
             h.addLayout(box, cols)
+            self.boxes.append(box)
+            self.grids.append(grid)
+        self.place()
+        self.panel.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.panel.customContextMenuRequested.connect(lambda p: homegrid.reset_menu(self, self.panel.mapToGlobal(p)))
+        self.panel.setToolTip(tr("Значки можно переставлять мышью; правая кнопка — вернуть как было."))
         v.addWidget(self.panel)
         # глитч: редкая короткая вспышка; не крутится, пока окно не активно или запущена DCS
         self.calm = False
@@ -228,6 +243,43 @@ class Home(QWidget):
         self.frames = 0
         self.wait = QTimer(self, singleShot=True, timeout=self._burst)
         self.step = QTimer(self, interval=45, timeout=self._frame)
+
+    # ---- порядок значков
+    def place(self):
+        for grid in self.grids:
+            while grid.count():
+                grid.takeAt(0)
+        for grid, row, (_title, cols, _items) in zip(self.grids, self.order, self.groups):
+            for i, key in enumerate(row):
+                grid.addWidget(self.tiles[key], i // cols, i % cols)
+
+    def drop(self, key, pos):
+        """pos — глобальная точка, где отпустили значок."""
+        local = self.panel.mapFromGlobal(pos)
+        if not self.panel.rect().contains(local):
+            return
+        caps = [cols * homegrid.ROWS for _title, cols, _items in self.groups]
+        group = index = None
+        for other, tile in self.tiles.items():
+            if other != key and tile.rect().contains(tile.mapFromGlobal(pos)):
+                group = next(i for i, row in enumerate(self.order) if other in row)
+                index = self.order[group].index(other)
+        if group is None:                                   # пустое место внутри группы — в её конец
+            group = next((i for i, box in enumerate(self.boxes)
+                          if box.geometry().left() <= local.x() <= box.geometry().right()), None)
+        if group is not None and homegrid.move(self.order, caps, key, group, index):
+            self.place()
+            self.save_order()
+
+    def reset_order(self):
+        self.order = homegrid.arrange(self.groups, {})
+        self.place()
+        self.save_order()
+
+    def save_order(self):
+        self.cfg.home_order = {title: list(row) for (title, _c, _i), row in zip(self.groups, self.order)}
+        self.cfg.save()
+        self.update()
 
     def _burst(self):
         if self.calm or not self.isVisible() or not self.window().isActiveWindow():

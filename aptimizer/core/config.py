@@ -71,6 +71,7 @@ class Config:
     auto_update: bool = True   # ставить новые версии при запуске
     update_tried: str = ""      # версию, которую уже пробовали ставить сами, не пробуем снова (без зацикливания)
     menu_hidden: bool = False  # боковое меню скрыто
+    home_order: dict = field(default_factory=dict)   # группа главной -> порядок значков
     lang_v: int = 0         # 1 — язык по умолчанию уже переведён на английский
     ai_provider: str = "gemini"
     ai_model_gemini: str = ""
