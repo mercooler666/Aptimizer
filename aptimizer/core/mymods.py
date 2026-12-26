@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import cleaner
+from . import cleaner, releases
 
 REPO = "mercooler666/iPhone-Duo-Fold-for-DCS"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -52,6 +52,7 @@ class ModsError(Exception):
 class Latest:
     version: str
     assets: dict        # ключ мода -> (url, sha256)
+    published: str = ""     # время релиза (ISO, UTC)
 
 
 def _read(p: Path) -> str:
@@ -97,8 +98,7 @@ def _open(url: str, timeout: int):
 
 def latest() -> Latest:
     try:
-        with _open(API_URL, 15) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        data = releases.latest(REPO)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ModsError(f"Сеть: {e}") from None
     assets = {}
@@ -106,7 +106,7 @@ def latest() -> Latest:
         for m in MODS.values():
             if a.get("name") == m.asset and str(a.get("digest")).startswith("sha256:"):
                 assets[m.key] = (a["browser_download_url"], a["digest"][7:])
-    return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets)
+    return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets, str(data.get("published_at") or ""))
 
 
 def fetch(url: str, sha256: str, dest: Path) -> None:

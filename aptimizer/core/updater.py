@@ -15,6 +15,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import releases
+
 REPO = "mercooler666/Aptimizer"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
@@ -70,6 +72,7 @@ class Release:
     url: str
     size: int
     sha256: str
+    published: str = ""
 
 
 def vkey(version: str) -> tuple[int, ...]:
@@ -84,8 +87,7 @@ def _open(url: str, timeout: int):
 def check(current: str) -> Release | None:
     """Релиз новее current или None. Нет сети и т. п. — UpdateError."""
     try:
-        with _open(API_URL, 15) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        data = releases.latest(REPO)
     except urllib.error.HTTPError as e:
         if e.code == 404:      # релизов ещё нет
             return None
@@ -99,7 +101,7 @@ def check(current: str) -> Release | None:
     digest = str((asset or {}).get("digest") or "")
     if not asset or not digest.startswith("sha256:"):
         raise UpdateError("В релизе нет файла для обновления")
-    return Release(version, asset["browser_download_url"], int(asset["size"]), digest[7:])
+    return Release(version, asset["browser_download_url"], int(asset["size"]), digest[7:], str(data.get("published_at") or ""))
 
 
 def can_self_update() -> bool:

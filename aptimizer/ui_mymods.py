@@ -1,7 +1,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import lights, mymods
+from .core import lights, mymods, releases
 from .core.config import backup_dir
 from .logo import ASSETS
 from PySide6.QtCore import QRectF, QSize
@@ -12,14 +12,17 @@ from PySide6.QtWidgets import QSizePolicy
 from .ui_common import *  # noqa: F403
 
 FEATURES = (
-    "Складывается и раскладывается с анимацией; на внешнем экране — ваша картинка.",
-    "HSD: подвижная карта, бумажные карты DCS (Кавказ, Персидский залив, Сирия), свои, враги и зоны ПВО, точки маршрута.",
-    "FUEL: остаток топлива, расход и время до опустошения баков.",
-    "APT: ближайшие аэродромы, поиск, полосы, частоты и DIRECT TO.",
-    "MEDIA: свои фото и видео на экран телефона.",
-    "GAME: шашки против бота и SKY GATES.",
-    "CAM: камера заднего вида (экспериментальная). COM на телефоне пока недоступен.",
+    "Раскладной телефон: на крышке часы и дата ПК, внутри главный экран с приложениями и полоской «домой».",
+    "Maps: подвижная карта, свои, враги, зоны ПВО, маршрут. Карты: Кавказ, Залив, Сирия, Невада, Германия, Марианы.",
+    "Airfields, Route, Search, Pilots, Fuel, Photos, Weather (погода и ветер миссии). Radio пока не работает.",
+    "Screen: яркость 1–20 или авто по времени миссии, светлая и тёмная тема.",
+    "Games: шашки, SKY GATES и мототриал Ridge Rider.",
+    "Camera: экспериментальная, может показывать чёрный экран.",
+    "Куда ставится: Saved Games\\DCS\\Mods\\tech\\iPhone_Duo_Fold_DCS, скрипты в Saved Games\\DCS\\Scripts и Scripts\\Hooks, одна строка в Export.lua. Папка игры не меняется.",
+    "Целостность (IC): файлы игры и модели не меняются. Сервер может запретить экспорт — тогда карта не покажет чужие самолёты и зоны ПВО. Уточняйте правила сервера.",
 )
+# одни и те же картинки на обеих страницах: сначала телефон и карта (кадры карты — из игры на F-15C)
+PHONE_SHOTS = tuple(f"phone_{i}.jpg" for i in range(1, 6))
 F15_LIGHTS = (
     "Разноцветные лампочки и провод по кромкам крыльев, оперения, фюзеляжа и носа.",
     "Ctrl+Shift+G — включить и выключить гирлянду.",
@@ -37,9 +40,9 @@ C130_LIGHTS = (
 # ключ мода -> (название, подпись, картинки, пункты)
 PAGES = {
     "f15": ("iPhone Duo — F-15C", "Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.",
-            ("phone_f15.jpg", "phone_f15_2.jpg"), (*FEATURES, "CALL TOWER на F-15C не проверен.")),
+            PHONE_SHOTS, (*FEATURES, "CALL TOWER на F-15C не проверен.")),
     "mig29": ("iPhone Duo — MiG-29A Fulcrum (FF)", "Складной iPhone в кабине MiG-29A Fulcrum (Full Fidelity). Правый клик или Ctrl+Shift+F — разложить.",
-              ("phone_mig29.jpg",), (*FEATURES, "CALL TOWER выбирает канал башни на радиостанции Р-862 и открывает радиоменю.")),
+              PHONE_SHOTS, (*FEATURES, "CALL TOWER выбирает канал башни на радиостанции Р-862 и открывает радиоменю.")),
     "lights_f15": ("Новогодняя гирлянда — F-15C", "Огни на внешней модели F-15C. На скриншотах — более ранняя версия гирлянды.",
                    ("lights_f15.jpg", "lights_f15_2.jpg"), F15_LIGHTS),
     "lights_c130": ("Новогодняя гирлянда — C-130J", "Огни на внешней модели C-130J-30.", ("lights_c130.jpg",), C130_LIGHTS),
@@ -188,7 +191,8 @@ class MyModPage(QWidget):
         else:
             text = tr("Установлен: v{v}").format(v=ver) if have else tr("Не установлен")
             if new:
-                text += " · " + tr("на GitHub: v{v}").format(v=new)
+                when = releases.local_time(self.latest.published)
+                text += " · " + (tr("на GitHub: v{v} от {d}").format(v=new, d=when) if when else tr("на GitHub: v{v}").format(v=new))
             elif error:
                 text += " · " + tr(error)
             if self.key == "f15" and mymods.has_legacy(user):

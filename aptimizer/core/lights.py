@@ -9,7 +9,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import edmpatch, mymods
+from . import edmpatch, mymods, releases
 from .mymods import Latest, ModsError
 
 REPO = "mercooler666/ChristmasLights-for-DCS"
@@ -46,13 +46,12 @@ def version(user: Path, key: str) -> str:
 
 def latest() -> Latest:
     try:
-        with mymods._open(API_URL, 15) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        data = releases.latest(REPO)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ModsError(f"Сеть: {e}") from None
     assets = {m.key: (a["browser_download_url"], a["digest"][7:]) for a in data.get("assets", []) for m in MODS.values()
               if a.get("name") == m.asset and str(a.get("digest")).startswith("sha256:")}
-    return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets)
+    return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets, str(data.get("published_at") or ""))
 
 
 def _stamp(path: Path) -> list[int]:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import datetime
 
 from PySide6.QtCore import QSize
@@ -7,7 +8,7 @@ from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
 from . import i18n, logo, theme
 from . import __version__
-from .core import updater
+from .core import releases, updater
 from .core import ai, cleaner, collect, controls, paths, secret, system, vrsoft
 from .core.cleaner import human
 from .glass import GlassBar, GlassTile, IconScreen, wallpaper
@@ -826,7 +827,7 @@ class UpdateBar(QPushButton):
             self.setEnabled(True)
             self.release = res
             if res:
-                self.setText(tr("⬇ Обновить до v{v}").format(v=res.version))
+                self.setText(tr("⬇ Обновить до v{v}").format(v=res.version) + (f"\n{releases.local_time(res.published)}" if releases.local_time(res.published) else ""))
             elif err or silent:
                 self.setText(f"v{__version__}")
                 if err and not silent:
@@ -843,7 +844,8 @@ class UpdateBar(QPushButton):
             info(self.window(), "Дождитесь окончания текущей операции и повторите.")
             return
         rel = self.release
-        if not ask(self.window(), tr("Обновить Aptimizer до версии {v}? Программа перезапустится.").format(v=rel.version)):
+        if not ask(self.window(), tr("Обновить Aptimizer до версии {v}? Программа перезапустится.").format(v=rel.version)
+                   + ("\n\n" + tr("Релиз от {d}").format(d=releases.local_time(rel.published)) if releases.local_time(rel.published) else "")):
             return
         self.busy = True
         self.setEnabled(False)
@@ -860,7 +862,7 @@ class UpdateBar(QPushButton):
             if err:
                 self.busy = False
                 self.setEnabled(True)
-                self.setText(tr("⬇ Обновить до v{v}").format(v=rel.version))
+                self.setText(tr("⬇ Обновить до v{v}").format(v=rel.version) + (f"\n{releases.local_time(rel.published)}" if releases.local_time(rel.published) else ""))
                 warn(self.window(), tr("Не удалось обновить:\n{e}").format(e=tr(str(err))))
                 return
             QApplication.instance().quit()
@@ -1099,6 +1101,10 @@ class MainWindow(QWidget):
 
 
 def run():
+    # свой значок на панели задач и при запуске из исходников (иначе Windows показывает значок Python)
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Aptimizer.App")
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setWindowIcon(logo.icon())

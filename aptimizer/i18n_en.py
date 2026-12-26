@@ -594,3 +594,16 @@ EN.update({
     'IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.': 'IC: may fail — the mod replaces the aircraft model. Servers that check models will most likely reject you.',
     'IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.': 'IC: low risk — game files and aircraft models are not replaced. It adds cockpit and export scripts; not tested on an IC server.',
 })
+
+EN.update({
+    'Раскладной телефон: на крышке часы и дата ПК, внутри главный экран с приложениями и полоской «домой».': 'Folding phone: PC clock and date on the cover; inside, a home screen with apps and a home bar.',
+    'Maps: подвижная карта, свои, враги, зоны ПВО, маршрут. Карты: Кавказ, Залив, Сирия, Невада, Германия, Марианы.': 'Maps: moving map, friendlies, enemies, air defence zones, route. Charts: Caucasus, Persian Gulf, Syria, Nevada, Germany, Marianas.',
+    'Airfields, Route, Search, Pilots, Fuel, Photos, Weather (погода и ветер миссии). Radio пока не работает.': 'Airfields, Route, Search, Pilots, Fuel, Photos, Weather (mission weather and wind). Radio does not work yet.',
+    'Screen: яркость 1–20 или авто по времени миссии, светлая и тёмная тема.': 'Screen: brightness 1–20 or automatic by mission time, light and dark theme.',
+    'Games: шашки, SKY GATES и мототриал Ridge Rider.': 'Games: checkers, SKY GATES and the Ridge Rider trials bike game.',
+    'Camera: экспериментальная, может показывать чёрный экран.': 'Camera: experimental, may show a black screen.',
+    'Куда ставится: Saved Games\\DCS\\Mods\\tech\\iPhone_Duo_Fold_DCS, скрипты в Saved Games\\DCS\\Scripts и Scripts\\Hooks, одна строка в Export.lua. Папка игры не меняется.': 'Installed to: Saved Games\\DCS\\Mods\\tech\\iPhone_Duo_Fold_DCS, scripts in Saved Games\\DCS\\Scripts and Scripts\\Hooks, one line in Export.lua. The game folder is not changed.',
+    'Целостность (IC): файлы игры и модели не меняются. Сервер может запретить экспорт — тогда карта не покажет чужие самолёты и зоны ПВО. Уточняйте правила сервера.': 'Integrity check (IC): game files and models are not changed. A server may forbid export — the map then shows no other aircraft or air defence zones. Check the server rules.',
+    'на GitHub: v{v} от {d}': 'on GitHub: v{v} of {d}',
+    'Релиз от {d}': 'Released {d}',
+})
