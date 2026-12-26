@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QLocale
 from PySide6.QtWidgets import QDoubleSpinBox, QSlider
 
-from .core import ic, mymods, viewlua
+from .core import ic, journal, mymods, viewlua
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -194,16 +194,19 @@ class DevPage(QWidget):
         if target.root:
             text += "\n\n" + tr("Это файл самой игры: серверы с проверкой целостности могут не пустить.")
         if ask(self, text):
-            self._run(lambda: target.save(changes), "Сохранено. Перезапустите DCS.")
+            self._run(target, lambda: target.save(changes), "Сохранено. Перезапустите DCS.")
 
     def restore(self):
         target = self.target()
         if ask(self, tr("Вернуть файл, каким он был до первой правки?") + f"\n{target.path}"):
-            self._run(target.restore, "Исходный файл возвращён.")
+            self._run(target, target.restore, "Исходный файл возвращён.")
 
-    def _run(self, action, done: str):
+    def _run(self, target: viewlua.Target, action, done: str):
         try:
-            action()
+            with journal.Entry("DevDCS settings") as entry:     # и сохранение, и откат видны в истории
+                if target.path:
+                    entry.keep(target.path)
+                action()
         except (mymods.ModsError, OSError) as e:
             warn(self, tr(str(e)))
         else:

@@ -853,8 +853,6 @@ class UpdateBar(QPushButton):
             if self.waits < 20:
                 QTimer.singleShot(3000, self.auto_install)
             return
-        self.cfg.update_tried = rel.version
-        self.cfg.save()
         self.install(confirm=False)
 
     def install(self, confirm=True):
@@ -876,6 +874,9 @@ class UpdateBar(QPushButton):
             if not err and self._other_tasks(task):
                 err = "Дождитесь окончания текущей операции и повторите."
             if not err:
+                if not confirm:                 # отметка перед заменой: сбой сети не отменяет будущие попытки
+                    self.cfg.update_tried = rel.version
+                    self.cfg.save()
                 try:
                     updater.install(src)
                 except OSError as e:

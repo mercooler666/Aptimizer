@@ -131,7 +131,7 @@ class Target:
         current = self.path.read_bytes() if self.path.is_file() else None
         fresh = not self.can_restore()
         if self.root and not fresh and sha.is_file() and current is not None:
-            fresh = hashlib.sha256(current).hexdigest() != sha.read_text().strip()   # DCS обновилась: новый оригинал
+            fresh = not self._ours(current)                      # DCS обновилась: новый оригинал
         self.backups.mkdir(parents=True, exist_ok=True)
         if fresh:
             for old in ("View.lua.original", "absent"):
@@ -141,15 +141,15 @@ class Target:
             else:
                 (self.backups / "View.lua.original").write_bytes(current)
         self._write(new)
-        sha.write_text(hashlib.sha256(new).hexdigest())
+        known = [] if fresh or not sha.is_file() else sha.read_text().split()
+        sha.write_text("\n".join(known + [hashlib.sha256(new).hexdigest()]))
 
     def restore(self) -> None:
         mymods._guard()
         if not self.can_restore():
             raise mymods.ModsError("Откатывать нечего: Aptimizer этот файл не менял.")
         sha = self.backups / "written.sha256"
-        if (self.root and self.path.is_file() and sha.is_file()
-                and hashlib.sha256(self.path.read_bytes()).hexdigest() != sha.read_text().strip()):
+        if self.root and self.path.is_file() and sha.is_file() and not self._ours(self.path.read_bytes()):
             raise mymods.ModsError("Файл игры изменился после сохранения (обновление DCS?) — старую копию не возвращаю.")
         if (self.backups / "absent").is_file():
             self.path.unlink(missing_ok=True)
@@ -161,5 +161,8 @@ class Target:
     def modified(self) -> bool:
         """Корневой файл сейчас тот, что записал Aptimizer (важно для проверки целостности)."""
         sha = self.backups / "written.sha256"
-        return bool(self.path and self.path.is_file() and sha.is_file()
-                    and hashlib.sha256(self.path.read_bytes()).hexdigest() == sha.read_text().strip())
+        return bool(self.path and self.path.is_file() and sha.is_file() and self._ours(self.path.read_bytes()))
+
+    def _ours(self, data: bytes) -> bool:
+        """Любая из записанных нами версий: после отката из истории на месте может быть и не последняя."""
+        return hashlib.sha256(data).hexdigest() in (self.backups / "written.sha256").read_text().split()

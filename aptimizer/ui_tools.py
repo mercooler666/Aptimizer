@@ -288,10 +288,15 @@ class ChatPage(QWidget):
             return
         self.pending = []
         self.apply_btn.hide()
-        try:
-            errors = assistant.apply(self.cfg, actions, lambda key, on: ui_hub.apply(self.cfg, key, on))
-        except (mymods.ModsError, OSError) as e:
-            errors = [str(e)]
-        warn(self, "\n".join(tr(e) for e in errors)) if errors else info(self, "Готово.")
-        if any(a.data["do"] == "repair" for a in actions):
-            self.opened.emit("repair", None)
+        self.busy = True                        # моды скачиваются: не в потоке окна
+        self.send_btn.setEnabled(False)
+        cfg = self.cfg
+
+        def done(errors, err):
+            self.busy = False
+            self.send_btn.setEnabled(True)
+            errors = [str(err)] if err else errors
+            warn(self, "\n".join(tr(e) for e in errors)) if errors else info(self, "Готово.")
+            if any(a.data["do"] == "repair" for a in actions):
+                self.opened.emit("repair", None)
+        run_async(lambda: assistant.apply(cfg, actions, lambda key, on: ui_hub.apply(cfg, key, on)), done)
