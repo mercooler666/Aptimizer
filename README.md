@@ -29,6 +29,7 @@ Clean shader caches · manage mods · back up your controls · swap DLSS · find
 - Shows what is installed in `Saved Games` and in the game folder, with sizes.
 - OVGME-style mod manager: enabling copies the files and backs up the originals, disabling rolls them back.
 - Disable a mod you dropped into `Saved Games\DCS\Mods` by hand: it moves to mod storage and can be switched back on from the library.
+- Tick several mods to enable or disable them in one go.
 
 ### 📱 My mods
 - **iPhone Duo (Fold)** for the F-15C and the MiG-29A Fulcrum (FF): a page with screenshots and features for each.

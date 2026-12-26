@@ -582,3 +582,7 @@ EN.update({
     'Убрать из игры в папку хранения; вернуть можно во вкладке «Библиотека модов».': 'Move out of the game into mod storage; bring it back on the “Mod library” tab.',
     'Папка хранения не должна находиться внутри Mods.': 'The storage folder must not be inside Mods.',
 })
+
+# ---- выбор нескольких модов
+EN.update({
+})

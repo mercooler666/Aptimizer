@@ -17,6 +17,8 @@ class InstalledView(QWidget):
         self.mods: list[installed.Installed] = []
         self.sizes: dict[str, tuple[int, int]] = {}
         self.gen = 0
+        self.picked: set[str] = set()
+        self.pickable: list[installed.Installed] = []     # показанные строки, которые можно выключить
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(10)
@@ -37,6 +39,16 @@ class InstalledView(QWidget):
         h.addWidget(self.stock)
         h.addWidget(again)
         v.addLayout(h)
+        pick = QHBoxLayout()
+        self.all = QCheckBox("Выбрать все")
+        self.all.clicked.connect(self.pick_all)
+        self.off_btn = QPushButton()
+        self.off_btn.clicked.connect(lambda: self.turn_off([m for m in self.pickable if m.key in self.picked]))
+        pick.addSpacing(14)
+        pick.addWidget(self.all)
+        pick.addStretch()
+        pick.addWidget(self.off_btn)
+        v.addLayout(pick)
         self.sa, self.lay = scroll_list()
         v.addWidget(self.sa, 1)
         self.bar = QProgressBar()
@@ -46,7 +58,23 @@ class InstalledView(QWidget):
         self.status = label("", "muted", True)
         v.addWidget(self.status)
 
+    def pick_all(self, on: bool):
+        self.picked = {m.key for m in self.pickable} if on else set()
+        self.render()
+
+    def pick(self, key: str, on: bool):
+        (self.picked.add if on else self.picked.discard)(key)
+        self._sync_pick()
+
+    def _sync_pick(self):
+        n = sum(m.key in self.picked for m in self.pickable)
+        self.all.setChecked(bool(n) and n == len(self.pickable))
+        self.all.setEnabled(bool(self.pickable))
+        self.off_btn.setText(f"Выключить выбранные ({n})")
+        self.off_btn.setEnabled(n > 0)
+
     def reload(self):
+        self.picked = set()
         self.sizes = {}
         self.mods = installed.scan(self.cfg)
         extra = installed.from_library(self.cfg, self.mods)
@@ -87,6 +115,7 @@ class InstalledView(QWidget):
 
     def render(self):
         clear_layout(self.lay)
+        self.pickable = []
         managed = self._managed()
         text = self.search.text().strip().lower()
         shown = [m for m in self._visible() if text in m.name.lower()]
@@ -112,6 +141,7 @@ class InstalledView(QWidget):
                 self.lay.insertWidget(self.lay.count() - 1, self._row(m, managed))
         self.lay.insertWidget(self.lay.count() - 1, label(
             "Файлы, скопированные вручную внутрь штатного модуля DCS, отдельно определить нельзя.", "desc", True))
+        self._sync_pick()
         busy = not self.bar.isHidden()
         self.status.setText("Считаю размеры…" if busy else f"Всего показано: {len(shown)} · {human(total)}")
 
@@ -120,6 +150,14 @@ class InstalledView(QWidget):
         row.setObjectName("row")
         h = QHBoxLayout(row)
         h.setContentsMargins(14, 8, 14, 8)
+        can_off = m.location in ("saved", "library") or os.path.normcase(str(m.path)) in managed
+        box = QCheckBox()
+        box.setChecked(can_off and m.key in self.picked)
+        box.setEnabled(can_off)
+        box.toggled.connect(lambda on, k=m.key: self.pick(k, on))
+        h.addWidget(box)
+        if can_off:
+            self.pickable.append(m)
         txt = QVBoxLayout()
         txt.setSpacing(0)
         txt.addWidget(_QLabel(m.name))        # названия модов не переводим
@@ -137,51 +175,80 @@ class InstalledView(QWidget):
         op = QPushButton("Открыть")
         op.clicked.connect(lambda _=False, p=m.path: QDesktopServices.openUrl(QUrl.fromLocalFile(str(p))))
         h.addWidget(op)
-        if m.location == "saved" or m.location == "library" or os.path.normcase(str(m.path)) in managed:
+        if can_off:
             off = QPushButton("Выключить")
             off.setToolTip("Убрать из игры в папку хранения; вернуть можно во вкладке «Библиотека модов».")
-            off.clicked.connect(lambda _=False, m=m: self.turn_off(m))
+            off.clicked.connect(lambda _=False, m=m: self.turn_off([m]))
             h.addWidget(off)
         return row
 
-    def turn_off(self, m: installed.Installed):
+    def turn_off(self, mods: list):
+        if not mods:
+            return
         if cleaner.dcs_running():
             warn(self, "DCS запущен — закройте игру, чтобы не повредить файлы.")
             return
         mm = ModManager(self.cfg)
-        if m.location == "library":
-            owners, whole = {("game", m.name)}, True
-        else:
-            owners, whole = mm.owners(m.path)
-        if owners and not whole:
-            names = ", ".join(sorted(n for _, n in owners))
-            warn(self, f"В этой папке есть файлы модов из библиотеки: {names}.\nСначала выключите их во вкладке «Библиотека модов».")
+        plan, skipped = [], []                      # решаем всё до первого изменения на диске
+        for m in mods:
+            if m.location == "library":
+                owners, whole = {("game", m.name)}, True
+            else:
+                owners, whole = mm.owners(m.path)
+            if owners and not whole:
+                names = ", ".join(sorted(n for _, n in owners))
+                skipped.append(f"{m.name}: " + tr(f"В этой папке есть файлы модов из библиотеки: {names}."))
+            else:
+                plan.append((m, owners))
+        tail = tr("Сначала выключите их во вкладке «Библиотека модов».")
+        if not plan:
+            warn(self, "\n".join(skipped + [tail]))
             return
-        if not ask(self, f"Выключить мод «{m.name}»?\nОн будет убран из игры и сохранён в папке хранения. "
-                         "Файлы мода вне этой папки (ливреи, скрипты) останутся на месте."):
+        if len(plan) == 1:
+            question = (f"Выключить мод «{plan[0][0].name}»?\nОн будет убран из игры и сохранён в папке хранения. "
+                        "Файлы мода вне этой папки (ливреи, скрипты) останутся на месте.")
+        else:
+            question = (f"Выключить выбранные моды ({len(plan)})?\n" + ", ".join(m.name for m, _ in plan) +
+                        "\nОни будут убраны из игры и сохранены в папке хранения. "
+                        "Файлы модов вне их папок (ливреи, скрипты) останутся на месте.")
+        if not ask(self, question):
             return
 
         def work():
-            if not owners:
-                return mm.stow(m.path)
-            for target, name in owners:
-                mm.disable(target, name)
+            errors = []
+            for m, owners in plan:
+                try:
+                    if owners:
+                        for target, name in owners:
+                            mm.disable(target, name)
+                    else:
+                        mm.stow(m.path)
+                except (ModError, OSError) as e:
+                    errors.append((m.name, str(e)))
+            return errors
 
-        def done(_res, err):
+        def done(errors, err):
             self.setEnabled(True)
             self.reload()
+            problems = skipped + [f"{name}: {tr(text)}" for name, text in errors or []]
             if err:
-                warn(self, str(err))
+                problems.append(str(err))
+            if problems:
+                warn(self, "\n".join(problems + ([tail] if skipped else [])))
         self.setEnabled(False)
         run_async(work, done)
 
 
 class ModRow(QFrame):
-    def __init__(self, mod, on_toggle, on_delete):
+    def __init__(self, mod, on_toggle, on_delete, on_pick):
         super().__init__()
         self.setObjectName("row")
         h = QHBoxLayout(self)
         h.setContentsMargins(14, 10, 14, 10)
+        self.mod = mod
+        self.box = QCheckBox()
+        self.box.toggled.connect(lambda _: on_pick())
+        h.addWidget(self.box)
         txt = QVBoxLayout()
         txt.setSpacing(0)
         txt.addWidget(_QLabel(mod.name))
@@ -232,6 +299,20 @@ class LibraryView(QWidget):
         h.addWidget(src)
         h.addWidget(opn)
         v.addLayout(h)
+        self.rows: list[ModRow] = []
+        pick = QHBoxLayout()
+        self.all = QCheckBox("Выбрать все")
+        self.all.clicked.connect(self.pick_all)
+        self.on_btn = QPushButton()
+        self.on_btn.clicked.connect(lambda: self.apply_picked(True))
+        self.off_btn = QPushButton()
+        self.off_btn.clicked.connect(lambda: self.apply_picked(False))
+        pick.addSpacing(14)
+        pick.addWidget(self.all)
+        pick.addStretch()
+        pick.addWidget(self.on_btn)
+        pick.addWidget(self.off_btn)
+        v.addLayout(pick)
         self.sa, self.lay = scroll_list()
         v.addWidget(self.sa, 1)
         self.bar = QProgressBar()
@@ -241,6 +322,63 @@ class LibraryView(QWidget):
         self.status = label("", "muted", True)
         v.addWidget(self.status)
         self.seg[self.target].setChecked(True)
+        self._sync_pick()
+
+    def pick_all(self, on: bool):
+        for row in self.rows:
+            row.box.setChecked(on)
+        self._sync_pick()
+
+    def _picked(self, enable: bool) -> list[str]:
+        """Отмеченные моды, для которых действие что-то изменит."""
+        return [r.mod.name for r in self.rows if r.box.isChecked() and r.mod.enabled != enable]
+
+    def _sync_pick(self):
+        marked = sum(r.box.isChecked() for r in self.rows)
+        self.all.setChecked(bool(marked) and marked == len(self.rows))
+        self.all.setEnabled(bool(self.rows))
+        for button, enable, text in ((self.on_btn, True, "Включить"), (self.off_btn, False, "Выключить")):
+            n = len(self._picked(enable))
+            button.setText(f"{text} выбранные ({n})")
+            button.setEnabled(n > 0 and not self.busy)
+
+    def apply_picked(self, enable: bool):
+        names = self._picked(enable)
+        if self.busy or not names:
+            return
+        if cleaner.dcs_running():
+            warn(self, "DCS запущен — закройте игру, чтобы не повредить файлы.")
+            return
+        tgt, mm = self.target, self.mm
+        if enable:
+            seen, clash = set(), set()
+            for name in names:
+                files = {mm.dest_rel(tgt, f).lower() for f in mm._files(mm.lib(tgt) / name)}
+                clash |= files & seen
+                clash |= {rel.lower() for rel, _ in mm.conflicts(tgt, name)}
+                seen |= files
+            if clash and not ask(self, f"Совпадающих файлов: {len(clash)}. Моды, включённые позже, перезапишут их.\nПродолжить?"):
+                return
+        self._busy(True)
+
+        def work():
+            count, errors = 0, []
+            for name in names:
+                try:
+                    (mm.enable if enable else mm.disable)(tgt, name)
+                    count += 1
+                except (ModError, OSError) as e:
+                    errors.append((name, str(e)))
+            return count, errors
+
+        def done(res, err):
+            self._busy(False)
+            count, errors = res or (0, [])
+            self.reload(f"{'Включено' if enable else 'Выключено'} модов: {count}")
+            problems = [f"{name}: {tr(text)}" for name, text in errors] + ([str(err)] if err else [])
+            if problems:
+                warn(self, "\n".join(problems))
+        run_async(work, done)
 
     def set_target(self, key):
         self.target = key
@@ -274,6 +412,8 @@ class LibraryView(QWidget):
         self.gen += 1
         gen, mm, target = self.gen, self.mm, self.target
         clear_layout(self.lay)
+        self.rows = []
+        self._sync_pick()
         self.status.setText(keep_status)
         if mm.source(target) is None:
             self.lay.insertWidget(0, label("Источник модов не выбран. Нажмите «Источник…».", "muted", True))
@@ -285,6 +425,7 @@ class LibraryView(QWidget):
                 return
             self.bar.setVisible(self.busy)
             clear_layout(self.lay)
+            self.rows = []
             if err:
                 self.lay.insertWidget(0, label(f"Ошибка: {err}", "muted", True))
                 return
@@ -292,7 +433,9 @@ class LibraryView(QWidget):
                 self.lay.insertWidget(0, label("В источнике пока нет модов. Положите туда папки модов или нажмите «Добавить мод» (zip или папка). "
                                                "Структура мода: Mods\\aircraft\\... или просто aircraft\\... — префикс Mods / CoreMods добавится сам.", "muted", True))
             for m in mods:
-                self.lay.insertWidget(self.lay.count() - 1, ModRow(m, self.toggle, self.delete))
+                self.rows.append(ModRow(m, self.toggle, self.delete, self._sync_pick))
+                self.lay.insertWidget(self.lay.count() - 1, self.rows[-1])
+            self._sync_pick()
             root = mm.root(target)
             self.status.setText(keep_status or (
                 f"Источник: {mm.source(target)}  →  Назначение: {root}" if root
@@ -303,6 +446,7 @@ class LibraryView(QWidget):
         self.busy = on
         self.bar.setVisible(on)
         self.sa.setEnabled(not on)
+        self._sync_pick()
 
     def toggle(self, name, on, sw):
         if self.busy:
