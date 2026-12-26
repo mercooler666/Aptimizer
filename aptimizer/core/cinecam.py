@@ -24,11 +24,11 @@ AIMS = ("aircraft", "path")
 
 
 def _shot(name, points, duration=10.0, frame="level", aim="aircraft", look=(0, 0, 0), look_end=None,
-          speed=((0, 1), (1, 1)), roll=(0, 0), loop=False):
+          speed=((0, 1), (1, 1)), roll=(0, 0), loop=False, smooth=0.0):
     return {"name": name, "frame": frame, "aim": aim, "duration": float(duration), "loop": loop,
             "points": [list(map(float, p)) for p in points], "look": list(map(float, look)),
             "look_end": list(map(float, look if look_end is None else look_end)),
-            "speed": [list(map(float, p)) for p in speed], "roll": list(map(float, roll))}
+            "speed": [list(map(float, p)) for p in speed], "roll": list(map(float, roll)), "smooth": float(smooth)}
 
 
 _EASE = ((0, 0.1), (0.3, 1), (0.7, 1), (1, 0.1))
@@ -57,6 +57,21 @@ PRESETS = (
 )
 
 
+# точки на самолёте, вокруг которых можно кружить: (вперёд, вверх, вправо)
+CENTERS = (
+    ("Центр самолёта", (0, 0, 0)), ("Кабина", (5, 1, 0)), ("Нос", (9.5, 0, 0)), ("Сопла", (-9, 0, 0)),
+    ("Кили", (-8, 3, 0)), ("Левая законцовка", (-4, 0, -6.5)), ("Правая законцовка", (-4, 0, 6.5)),
+)
+
+
+def move_center(shot: dict, center) -> None:
+    """Переносит центр облёта: вся траектория едет вместе с точкой, на которую смотрит камера."""
+    center = [min(max(float(x), -100.0), 100.0) for x in center]
+    delta = [c - o for c, o in zip(center, shot["look"])]
+    shot["points"] = [[a + d for a, d in zip(p, delta)] for p in shot["points"]]
+    shot["look"], shot["look_end"], shot["aim"] = center, list(center), "aircraft"
+
+
 def defaults() -> dict:
     return {"version": 1, "scale": 1.0, "sync": 1.0, "shots": copy.deepcopy(list(PRESETS))}
 
@@ -81,7 +96,8 @@ def _clean(shot: dict) -> dict:
             "aim": shot.get("aim") if shot.get("aim") in AIMS else "aircraft",
             "duration": min(max(float(shot.get("duration", 10)), 1.0), 120.0), "loop": bool(shot.get("loop")),
             "points": points, "look": vec(shot.get("look", (0, 0, 0))), "look_end": vec(shot.get("look_end", (0, 0, 0))),
-            "speed": speed, "roll": [float(x) for x in shot.get("roll", (0, 0))][:2]}
+            "speed": speed, "roll": [float(x) for x in shot.get("roll", (0, 0))][:2],
+            "smooth": min(max(float(shot.get("smooth", 0)), 0.0), 1.0)}
 
 
 def load() -> dict:
@@ -122,10 +138,27 @@ def _catmull(p0, p1, p2, p3, u):
     return _lerp(b1, b2, (t - t1) / (t2 - t1))
 
 
+def _average(rows, amount: float, loop: bool):
+    """Скользящее среднее в два прохода. У открытой кривой окно сжимается к краям: концы остаются на месте."""
+    n = len(rows)
+    half = int(round(min(max(amount, 0.0), 1.0) * 0.12 * n))
+    for _pass in range(2 if half else 0):
+        sums = [[0.0] * len(rows[0])]
+        for r in (rows[-half:] + rows + rows[:half] if loop else rows):
+            sums.append([a + b for a, b in zip(sums[-1], r)])
+        out = []
+        for i in range(n):
+            w = half if loop else min(half, i, n - 1 - i)
+            c = i + half if loop else i
+            out.append([(b - a) / (2 * w + 1) for a, b in zip(sums[c - w], sums[c + w + 1])])
+        rows = out
+    return rows
+
+
 class Path3:
     """Траектория по точкам с параметризацией по длине дуги."""
 
-    def __init__(self, points, loop: bool = False):
+    def __init__(self, points, loop: bool = False, smooth: float = 0.0):
         if loop and math.dist(points[0], points[-1]) >= 1e-3:
             points = [*points, points[0]]                    # «по кругу»: путь замыкается без скачка
         closed = len(points) > 3 and math.dist(points[0], points[-1]) < 1e-3
@@ -135,6 +168,17 @@ class Path3:
         self.dense = [list(points[0])]
         for i in range(1, len(p) - 2):
             self.dense += [_catmull(p[i - 1], p[i], p[i + 1], p[i + 2], k / 64) for k in range(1, 65)]
+        self._measure()
+        if smooth > 0:                                        # по равным долям длины, иначе точки тянули бы к себе
+            even = [self.at(i / 600) for i in range(601)]
+            if closed:
+                ring = _average(even[:-1], smooth, True)
+                self.dense = [*ring, ring[0]]
+            else:
+                self.dense = _average(even, smooth, False)
+            self._measure()
+
+    def _measure(self):
         self.acc = [0.0]
         for a, b in zip(self.dense, self.dense[1:]):
             self.acc.append(self.acc[-1] + math.dist(a, b))
@@ -157,11 +201,17 @@ def speed_at(speed, t: float) -> float:
     return speed[-1][1]
 
 
-def progress_table(speed, n: int = 1000):
+def speed_samples(speed, n: int, smooth: float = 0.0, loop: bool = False) -> list:
+    """Скорость в n равных отрезках времени, при необходимости сглаженная."""
+    rows = [[max(speed_at(speed, (i + 0.5) / n), 0.0)] for i in range(n)]
+    return [r[0] for r in _average(rows, smooth, loop)]
+
+
+def progress_table(speed, n: int = 1000, smooth: float = 0.0, loop: bool = False):
     """Пройденная доля пути по времени: интеграл кривой скорости, приведённый к 0..1."""
     acc = [0.0]
-    for i in range(n):
-        acc.append(acc[-1] + max(speed_at(speed, (i + 0.5) / n), 0.0))
+    for value in speed_samples(speed, n, smooth, loop):
+        acc.append(acc[-1] + value)
     if acc[-1] <= 0:
         return [i / n for i in range(n + 1)]
     return [a / acc[-1] for a in acc]
@@ -175,7 +225,9 @@ def progress(table, t: float) -> float:
 
 def compile_shot(shot: dict, scale: float = 1.0) -> list:
     """Кадры пролёта: [вперёд, вверх, вправо, цель_вперёд, цель_вверх, цель_вправо, крен]."""
-    path, table = Path3(shot["points"], shot["loop"]), progress_table(shot["speed"])
+    smooth = shot.get("smooth", 0.0)
+    path = Path3(shot["points"], shot["loop"], smooth)
+    table = progress_table(shot["speed"], smooth=smooth, loop=shot["loop"])
     n = max(2, int(round(shot["duration"] * RATE)) + 1)
     out, tangent = [], [-1.0, 0.0, 0.0]
     for i in range(n):

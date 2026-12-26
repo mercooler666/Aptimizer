@@ -974,3 +974,21 @@ EN.update({
     'Больше всего памяти': 'Top memory users',
 })
 
+EN.update({
+    'Центр вращения': 'Orbit center',
+    'Своя точка': 'Custom point',
+    'Центр самолёта': 'Aircraft center',
+    'Нос': 'Nose',
+    'Сопла': 'Nozzles',
+    'Кили': 'Tail fins',
+    'Левая законцовка': 'Left wingtip',
+    'Правая законцовка': 'Right wingtip',
+    'Вперёд': 'Forward',
+    'Вверх': 'Up',
+    'Вправо': 'Right',
+})
+
+EN.update({
+    'Сглаживание': 'Smoothing',
+})
+

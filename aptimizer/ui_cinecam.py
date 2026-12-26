@@ -6,7 +6,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import QDoubleSpinBox, QGridLayout, QListWidget, QSizePolicy
+from PySide6.QtWidgets import QDoubleSpinBox, QFrame, QGridLayout, QListWidget, QScrollArea, QSizePolicy
 
 from . import theme
 from .core import cinecam
@@ -74,7 +74,7 @@ class PathView(QWidget):
         p.setBrush(body)
         p.setPen(QPen(QColor(C["muted"]), 1))
         p.drawPolygon(QPolygonF([self._to(f, c) for f, c in (TOP if self.axis == 2 else SIDE)]))
-        path = cinecam.Path3(self.shot["points"], self.shot["loop"])
+        path = cinecam.Path3(self.shot["points"], self.shot["loop"], self.shot.get("smooth", 0.0))
         line = QPainterPath(self._to(path.dense[0][0], path.dense[0][self.axis]))
         for q in path.dense[1::4] + [path.dense[-1]]:
             line.lineTo(self._to(q[0], q[self.axis]))
@@ -133,6 +133,12 @@ class PathView(QWidget):
         f, c = max(-300, min(300, f)), max(-300, min(300, c))
         if self.drag == "look":
             same = self.shot["look"] == self.shot["look_end"]
+            if self.shot["loop"]:                              # у облёта ромб — центр: едет вся траектория
+                center = list(self.shot["look"])
+                center[0], center[self.axis] = f, c
+                cinecam.move_center(self.shot, center)
+                self.changed.emit()
+                return
             self.shot["look"][0], self.shot["look"][self.axis] = f, c
             if same:
                 self.shot["look_end"] = list(self.shot["look"])
@@ -205,17 +211,19 @@ class SpeedView(QWidget):
         r, speed = self._box(), self.shot["speed"]
         p.setPen(QPen(QColor(C["muted"]), 1, Qt.DotLine))
         p.drawLine(self._to(0, 1), self._to(1, 1))
-        table = cinecam.progress_table(speed, 200)
+        smooth, loop = self.shot.get("smooth", 0.0), self.shot["loop"]
+        table = cinecam.progress_table(speed, 200, smooth, loop)
         done = QPainterPath(QPointF(r.left(), r.bottom()))
         for i in range(1, 101):
             done.lineTo(r.left() + r.width() * i / 100, r.bottom() - r.height() * cinecam.progress(table, i / 100))
         p.setBrush(Qt.NoBrush)
         p.setPen(QPen(QColor(C["muted"]), 1.5, Qt.DashLine))
         p.drawPath(done)
-        line = QPainterPath(self._to(0, speed[0][1]))
-        for t, v in speed:
-            line.lineTo(self._to(t, v))
-        line.lineTo(self._to(1, speed[-1][1]))
+        values = cinecam.speed_samples(speed, 200, smooth, loop)      # то, что на самом деле будет в полёте
+        line = QPainterPath(self._to(0, values[0]))
+        for i, v in enumerate(values):
+            line.lineTo(self._to((i + 0.5) / 200, v))
+        line.lineTo(self._to(1, values[-1]))
         p.setPen(QPen(QColor(C["accent"]), 2.5))
         p.drawPath(line)
         p.setBrush(QColor("#ffffff"))
@@ -335,17 +343,39 @@ class CineCamPage(QWidget):
         self.roll_a, self.roll_b = _spin(-180, 180, 5, "°", 0), _spin(-180, 180, 5, "°", 0)
         self.plane_size = _spin(0.2, 5, 0.1, " ×", 2)
         self.sync = _spin(-1, 3, 0.25, "", 2)
+        self.smooth = _spin(0, 100, 10, " %", 0)
         self.loop = QCheckBox("По кругу")
         right.addWidget(self.name)
         right.addWidget(self.frame)
         right.addWidget(self.aim)
         for row, (text, w) in enumerate((("Длительность", self.duration), ("Крен в начале", self.roll_a), ("Крен в конце", self.roll_b),
-                                          ("Размер самолёта", self.plane_size), ("Синхронизация", self.sync))):
+                                          ("Сглаживание", self.smooth), ("Размер самолёта", self.plane_size),
+                                          ("Синхронизация", self.sync))):
             grid.addWidget(label(text, "muted"), row, 0)
             grid.addWidget(w, row, 1)
         right.addLayout(grid)
         right.addWidget(self.loop)
-        for w in (self.duration, self.roll_a, self.roll_b, self.plane_size, self.sync):
+
+        self.orbit = QWidget()                                   # центр вращения — только для пролётов по кругу
+        box = QGridLayout(self.orbit)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setVerticalSpacing(6)
+        self.center = QComboBox()
+        for text, _at in cinecam.CENTERS:
+            self.center.addItem(tr(text))
+        self.center.addItem(tr("Своя точка"))
+        self.center.activated.connect(self.pick_center)
+        box.addWidget(label("Центр вращения", "muted"), 0, 0, 1, 2)
+        box.addWidget(self.center, 1, 0, 1, 2)
+        self.center_at = []
+        for row, text in enumerate(("Вперёд", "Вверх", "Вправо"), 2):
+            spin = _spin(-100, 100, 0.5, " m")
+            spin.valueChanged.connect(self.type_center)
+            box.addWidget(label(text, "muted"), row, 0)
+            box.addWidget(spin, row, 1)
+            self.center_at.append(spin)
+        right.addWidget(self.orbit)
+        for w in (self.duration, self.roll_a, self.roll_b, self.smooth, self.plane_size, self.sync):
             w.valueChanged.connect(self.apply_fields)
         for w in (self.frame, self.aim):
             w.currentIndexChanged.connect(self.apply_fields)
@@ -380,7 +410,14 @@ class CineCamPage(QWidget):
         inst.addWidget(self.install_b)
         inst.addWidget(self.remove_b)
         right.addLayout(inst)
-        root.addWidget(panel)
+        scroll = QScrollArea()                                   # в невысоком окне настройки прокручиваются
+        scroll.setWidget(panel)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFixedWidth(panel.width() + 12)
+        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        root.addWidget(scroll)
 
         self.anim = QTimer(self)
         self.anim.timeout.connect(self.tick)
@@ -420,11 +457,13 @@ class CineCamPage(QWidget):
         self.duration.setValue(s["duration"])
         self.roll_a.setValue(s["roll"][0])
         self.roll_b.setValue(s["roll"][1])
+        self.smooth.setValue(s.get("smooth", 0.0) * 100)
         self.plane_size.setValue(self.doc["scale"])
         self.sync.setValue(self.doc["sync"])
         self.loop.setChecked(s["loop"])
         for w in (self.top, self.side, self.speed):
             w.set_shot(s)
+        self.show_center()
         self.loading = False
 
     def apply_fields(self, *_):
@@ -440,11 +479,41 @@ class CineCamPage(QWidget):
         s["duration"] = self.duration.value()
         s["roll"] = [self.roll_a.value(), self.roll_b.value()]
         s["loop"] = self.loop.isChecked()
+        s["smooth"] = self.smooth.value() / 100
         self.doc["scale"], self.doc["sync"] = self.plane_size.value(), self.sync.value()
+        self.edited()
+
+    # ---- центр вращения
+    def show_center(self):
+        """Поля центра по текущему пролёту; без сигналов, чтобы не двигать траекторию."""
+        s = self.shot
+        self.orbit.setVisible(s["loop"])
+        found = next((i for i, (_n, at) in enumerate(cinecam.CENTERS) if math.dist(at, s["look"]) < 0.05), len(cinecam.CENTERS))
+        self.center.setCurrentIndex(found)
+        for spin, value in zip(self.center_at, s["look"]):
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+
+    def pick_center(self, i):
+        if i < len(cinecam.CENTERS):
+            self.set_center(cinecam.CENTERS[i][1])
+
+    def type_center(self, *_):
+        if not self.loading:
+            self.set_center([spin.value() for spin in self.center_at])
+
+    def set_center(self, center):
+        cinecam.move_center(self.shot, center)
+        self.loading = True
+        self.aim.setCurrentIndex(cinecam.AIMS.index(self.shot["aim"]))
+        self.loading = False
+        self.top.fit = self.side.fit = None
         self.edited()
 
     def edited(self):
         self.stop_preview()
+        self.show_center()
         for w in (self.top, self.side, self.speed):
             w.update()
         self.save_later.start()

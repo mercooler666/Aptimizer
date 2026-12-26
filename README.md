@@ -44,7 +44,7 @@ A grid of mods: hover one to see its thumbnail, click to open it, tick several t
 
 - **iPhone Duo (Fold)** for the F-15C and the MiG-29A from [iPhone-Duo-Fold-for-DCS](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS). The rear camera does not work yet; some pictures on the mod page are preview renders.
 - **Christmas lights** for the F-15C and C-130J from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS).
-- **Cine camera** — cinematic flybys around your aircraft with an editable motion curve. *Not yet tested in flight.*
+- **Cine camera** — cinematic flybys around your aircraft with an editable path and speed curve, a selectable orbit center and curve smoothing. *Not yet tested in flight.*
 - **Empty hangar** — replaces one game script; the original is kept. *Not yet tested in game.*
 - **Smoke generator** — thickness, density and length of smoke pod trails. Idea and value sets: SR-F Smoke Editor by SR-F BlackHawk. Changes one game file (`smokeTrail.lua`), so IC may fail while it is on. *Not yet tested in game.*
 - **SonicBoom3D** — downloaded straight from [KanaiCasual/SonicBoom3D](https://github.com/KanaiCasual/SonicBoom3D) (first version by Bush_Wookiee_92). It is their mod and contains a DLL; Aptimizer does not bundle it and has not reviewed its source.
