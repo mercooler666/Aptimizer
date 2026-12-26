@@ -177,6 +177,11 @@ def _glyph(p: QPainter, key: str) -> None:
     elif key == "pulse":
         p.strokePath(_chain(2.5, 13, 7, 13, 9.5, 5, 14, 20, 16.5, 13, 21.5, 13),
                      QPen(QColor(255, 255, 255), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    elif key == "download":
+        line(12, 4, 12, 15, 2.6)
+        line(7.5, 11, 12, 15.5, 2.6)
+        line(16.5, 11, 12, 15.5, 2.6)
+        line(5, 20, 19, 20, 2.6)
     elif key == "brain":
         for x, y, r in ((8.6, 8, 4.4), (15.4, 8, 4.4), (6.8, 13.6, 4.2), (17.2, 13.6, 4.2), (9.6, 17, 3.8), (14.4, 17, 3.8)):
             dot(x, y, r)
@@ -290,5 +295,10 @@ class GlassTile(_Button):
         f = self.font()
         f.setPixelSize(14 if self.side > 80 else 11)
         p.setFont(f)
+        area, flags = QRectF(0, self.side + 5, self.width(), 32), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap
+        halo = QColor(0, 0, 0, 170) if theme.NAME == "dark" else QColor(255, 255, 255, 190)
+        p.setPen(halo)                                   # ореол: подпись читается и на светлом фюзеляже
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (1, 1)):
+            p.drawText(area.translated(dx, dy), flags, tr(self.text_ru))
         p.setPen(QColor(theme.C["strong" if hot else "text"]))
-        p.drawText(QRectF(0, self.side + 5, self.width(), 32), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, tr(self.text_ru))
+        p.drawText(area, flags, tr(self.text_ru))

@@ -13,7 +13,6 @@ from .ui_common import *  # noqa: F403
 APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено: выключить, удалить, перенести"),
         ("modlib", "library", "Библиотека модов", "Включить, выключить, удалить, перенести"),
         ("apache", "apache", "Apache mods", "Мои моды и моды, которыми я пользуюсь"),
-        ("hyperwest", "library", "HyperWest", "Что стоит и что обновилось"),
         ("liveries", "livery", "Ливреи", "Копирование и перенос"))
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),

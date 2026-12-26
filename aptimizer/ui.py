@@ -11,13 +11,12 @@ from . import __version__
 from .core import releases, updater
 from .core import ai, cleaner, collect, controls, paths, secret, system, vrsoft
 from .core.cleaner import human
-from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot
+from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot, HomeBar
 from .ui_common import *  # noqa: F403
 from .ui_dev import DevPage, ICPage
 from .ui_dlss import DlssPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
-from .ui_hyperwest import HyperWestPage
 from .ui_hangar import HangarModPage
 from .ui_liveries import LiveriesPage
 from .ui_extra import BoomPage, SmokePage
@@ -910,7 +909,7 @@ HOME = (("clean", "clean", "Очистка", "Кеши, скриншоты, по
         ("settings", "settings", "Настройки", "Язык и пути к DCS"))
 FOLDERS = {
     "mods": ("Моды", (("modsaved", "mods", "Saved Games", ""), ("modlib", "mods", "Библиотека", ""),
-                      ("apache", "mods", "Apache mods", ""), ("hyperwest", "mods", "HyperWest", ""), ("liveries", "livery", "Ливреи", ""))),
+                      ("apache", "mods", "Apache mods", ""), ("liveries", "livery", "Ливреи", ""))),
     "apmods": ("Apache mods", (("apache_back", "mods", "← Apache mods", ""), ("phone_f15", "phone", "iPhone F-15", ""),
                                ("phone_mig29", "phone", "MiG-29", ""), ("lights_f15", "bulb", "Гирлянда F-15", ""),
                                ("lights_c130", "bulb", "Гирлянда C-130", ""), ("lights_m2000", "bulb", "Mirage 2000", ""), ("cinecam", "camera", "Камера", ""),
@@ -972,6 +971,14 @@ class _Stack(QStackedWidget):
         return False
 
 
+DATES = {"ru": (("пн", "вт", "ср", "чт", "пт", "сб", "вс"),
+                ("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")),
+         "uk": (("пн", "вт", "ср", "чт", "пт", "сб", "нд"),
+                ("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня")),
+         "en": (("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"))}
+
+
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
@@ -985,7 +992,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"hyperwest": HyperWestPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
+        self.pages = {"clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
@@ -1015,6 +1022,9 @@ class MainWindow(QWidget):
         for w in (self.home, *self.pages.values()):
             self.stack.addWidget(w)
         right.addWidget(self.stack, 1)
+        self.home_bar = HomeBar()
+        self.home_bar.clicked.connect(lambda: self.go("home"))
+        right.addWidget(self.home_bar, 0, Qt.AlignHCenter)
         root.addLayout(right, 1)
         self.transition = Transition(self)
         self.go("home")
@@ -1174,7 +1184,16 @@ class MainWindow(QWidget):
         self.dcs.setText(("● DCS запущен" if r else "○ DCS закрыт"))
         self.dcs.setStyleSheet(f"color: {theme.C['strong' if r else 'muted']};")
         self.home.calm = r
-        self.clock.setText(datetime.now().strftime("%H:%M"))
+        self.tick_clock()
+
+    def tick_clock(self):
+        """Справа сверху: на главной дата и время, в разделах только время (там место занято вкладками)."""
+        now = datetime.now()
+        text = now.strftime("%H:%M")
+        if self.current == "home":
+            days, months = DATES.get(self.cfg.lang, DATES["en"])
+            text = f"{days[now.weekday()]}, {now.day} {months[now.month - 1]}   {text}"
+        self.clock.setText(text)
 
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""
@@ -1189,6 +1208,8 @@ class MainWindow(QWidget):
         if animate:
             old = (snapshot(self.stack.currentWidget()), self.stack.geometry(), self.current != "home")
         self.current = key
+        self.home_bar.setVisible(key != "home")
+        self.tick_clock()
         page = self.home if key == "home" else self.pages[key]
         self.stack.setCurrentWidget(page)
         folder = PARENT.get(key)

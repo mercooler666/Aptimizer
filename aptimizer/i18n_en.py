@@ -1011,14 +1011,8 @@ EN.update({
     'Что стоит и что обновилось': 'What is installed and what is new',
     'Установлен: v{have}': 'Installed: v{have}',
     'Есть обновление: v{have} → v{latest}': 'Update available: v{have} → v{latest}',
-    'Файлы мода пропали (обновление DCS?) — поставьте заново в лаунчере HyperWest': 'The mod files are gone (DCS update?) — install it again in the HyperWest launcher',
     'Установлен не через лаунчер, версия неизвестна · в каталоге v{latest}': 'Installed without the launcher, version unknown · catalog has v{latest}',
     'Не установлен · в каталоге v{latest}': 'Not installed · catalog has v{latest}',
-    'Моды автора HyperWest. Здесь видно, что стоит и что обновилось; скачивает и ставит их его лаунчер — доступ по ключу выдаёт автор.': 'Mods by HyperWest. This page shows what is installed and what has an update; their own launcher downloads and installs them — the author grants access by key.',
-    'Открыть HyperWest Launcher': 'Open HyperWest Launcher',
-    'Лаунчер HyperWest не найден на этом компьютере.': 'The HyperWest launcher was not found on this computer.',
-    'Список версий лаунчер HyperWest обновлял {d}. Чтобы проверить новые, откройте его.': 'The HyperWest launcher last updated the version list on {d}. Open it to check for new ones.',
-    'Откройте лаунчер HyperWest один раз, чтобы он загрузил список модов.': 'Open the HyperWest launcher once so it loads the mod list.',
 })
 
 EN.update({
@@ -1031,6 +1025,39 @@ EN.update({
     'Файлы пропали': 'Files missing',
     'Стоит, версия неизвестна': 'Installed, version unknown',
     'Не установлен · v{latest}': 'Not installed · v{latest}',
-    'Моды автора HyperWest. Здесь видно, что стоит и что обновилось; скачивает и ставит их его лаунчер — доступ по ключу выдаёт автор. Нажмите на мод, чтобы открыть лаунчер.': 'Mods by HyperWest. This page shows what is installed and what has an update; their own launcher downloads and installs them — the author grants access by key. Click a mod to open the launcher.',
 })
 
+EN.update({
+    'Скачанный файл не совпал с контрольной суммой.': 'The downloaded file failed the checksum.',
+    'Сначала закройте DCS.': 'Close DCS first.',
+    'Установлен вручную, версия неизвестна · в списке v{latest}': 'Installed by hand, version unknown · list has v{latest}',
+    'Не установлен · в списке v{latest}': 'Not installed · list has v{latest}',
+    'Файлы мода пропали (обновление DCS?) — поставьте заново': 'The mod files are gone (DCS update?) — install it again',
+    'Проверить обновления': 'Check for updates',
+    'Список модов от {d}.': 'Mod list from {d}.',
+    'Списка модов ещё нет: нажмите «Проверить обновления».': 'No mod list yet: press “Check for updates”.',
+    'Проверяю список модов…': 'Checking the mod list…',
+    'Размер: {n} МБ': 'Size: {n} MB',
+    'Мод меняет файлы в папке игры: проверка целостности (IC) может не пройти.': 'This mod changes files in the game folder: the integrity check (IC) may fail.',
+    'Скачать и установить': 'Download and install',
+    'Обновить': 'Update',
+    'Поставить заново': 'Reinstall',
+    'Удалить': 'Remove',
+    'Отмена': 'Cancel',
+    'Скачиваю и ставлю…': 'Downloading and installing…',
+    'Удаляю…': 'Removing…',
+})
+
+EN.update({'Скачать и обновить': 'Download and update'})
+
+EN.update({
+    'Список просит удалить целую системную папку, отменено.': 'The list asks to delete a whole system folder; cancelled.',
+    'Не задана папка Saved Games.': 'The Saved Games folder is not set.',
+    'Не задана папка DCS.': 'The DCS folder is not set.',
+})
+
+EN.update({'На главную (Alt+Home)': 'Home (Alt+Home)'})
+
+
+EN.update({
+})

@@ -6,41 +6,22 @@ from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QLabel, QMen
 
 from .i18n import tr
 
-ROWS = 3      # больше трёх рядов в группе не помещается по высоте
-
-
-def arrange(groups, saved: dict) -> list[list[str]]:
-    """Ключи по группам с учётом сохранённого порядка: новые приложения встают в свою группу, исчезнувшие забываются."""
+def arrange(groups, saved: dict) -> list[str]:
+    """Ключи приложений одним списком с учётом сохранённого порядка: новые встают в конец, исчезнувшие забываются."""
     known = [key for _title, _cols, items in groups for key, *_ in items]
-    used, out = set(), []
-    for title, _cols, _items in groups:
-        keys = saved.get(title) if isinstance(saved.get(title), list) else []
-        row = [k for k in dict.fromkeys(k for k in keys if isinstance(k, str)) if k in known and k not in used]
-        used.update(row)
-        out.append(row)
-    for row, (_title, _cols, items) in zip(out, groups):
-        for key, *_ in items:
-            if key not in used:
-                row.append(key)
-                used.add(key)
-    return out
+    keys = saved.get("all")
+    if not isinstance(keys, list):                       # порядок, сохранённый ещё по группам
+        keys = [k for title, _cols, _items in groups if isinstance(saved.get(title), list) for k in saved[title]]
+    order = [k for k in dict.fromkeys(k for k in keys if isinstance(k, str)) if k in known]
+    return order + [k for k in known if k not in order]
 
 
-def move(order: list[list[str]], caps: list[int], key: str, group: int, index: int | None) -> bool:
-    """Ставит key на место index в группе group (None — в конец). Если чужая группа полна — меняет местами."""
-    src = next((i for i, row in enumerate(order) if key in row), None)
-    if src is None:
+def move(order: list[str], key: str, index: int) -> bool:
+    """Ставит key на место index, остальные сдвигаются."""
+    if key not in order or order.index(key) == index:
         return False
-    at = order[src].index(key)
-    if src != group and len(order[group]) >= caps[group]:
-        if index is None:
-            return False
-        order[src][at], order[group][index] = order[group][index], key
-        return True
-    if src == group and index == at:
-        return False
-    order[src].pop(at)
-    order[group].insert(len(order[group]) if index is None else index, key)
+    order.remove(key)
+    order.insert(index, key)
     return True
 
 

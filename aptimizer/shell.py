@@ -5,7 +5,7 @@ import random
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap, QRegion
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QFrame, QGridLayout, QHBoxLayout, QLayout, QPushButton, QVBoxLayout, QWidget
 
 from . import homegrid, logo, theme, tiles
 from .i18n import tr
@@ -181,8 +181,37 @@ class Sidebar(QFrame):
         p.drawRoundedRect(r, radius, radius)
 
 
+MIN_COLUMNS, MAX_COLUMNS = 8, 11
+CELL = 76
+
+
+class HomeBar(QAbstractButton):
+    """Полоска внизу, как на iPhone: нажатие возвращает на главную."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(220, 24)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAttribute(Qt.WA_Hover)
+        self.setToolTip(tr("На главную (Alt+Home)"))
+        self.setAccessibleName(tr("На главную (Alt+Home)"))
+        self.setShortcut("Alt+Home")
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        hot = self.underMouse() or self.hasFocus()
+        w, h = (160, 7) if hot else (134, 5)
+        color = QColor(theme.C["strong"])
+        color.setAlpha(255 if hot else 170)
+        p.setPen(Qt.NoPen)
+        p.setBrush(color)
+        y = (self.height() - h) / 2 + (1 if self.isDown() else 0)
+        p.drawRoundedRect(QRectF((self.width() - w) / 2, y, w, h), h / 2, h / 2)
+
+
 class Home(QWidget):
-    """Главная: заголовок, самолёт с глитчем и стеклянная панель приложений по группам."""
+    """Главная, как экран iPhone: самолёт с глитчем вместо обоев, значки приложений поверх него."""
     opened = Signal(str, object)
     opened_ic = Signal()
 
@@ -201,37 +230,24 @@ class Home(QWidget):
         v.addSpacing(6)
         v.addWidget(self.ic, 0, Qt.AlignLeft)
         v.addStretch()
-        self.panel = QFrame()
-        self.panel.setObjectName("card")
-        h = QHBoxLayout(self.panel)
-        h.setContentsMargins(10, 12, 10, 6)
-        h.setSpacing(8)
-        self.cfg, self.groups = cfg, groups
+        self.panel = QWidget()                           # без подложки: значки лежат прямо на самолёте
+        self.grid = QGridLayout(self.panel)
+        self.grid.setContentsMargins(4, 0, 4, 8)
+        self.grid.setHorizontalSpacing(0)
+        self.grid.setVerticalSpacing(10)
+        self.grid.setSizeConstraint(QLayout.SetNoConstraint)     # число колонок не должно мешать сужать окно
+        self.panel.setMinimumWidth(MIN_COLUMNS * CELL + 8)
+        self.cfg, self.groups, self.columns = cfg, groups, MIN_COLUMNS
         self.order = homegrid.arrange(groups, cfg.home_order)
         self.drag = homegrid.DragSort(self)
-        self.boxes, self.grids, self.tiles = [], [], {}
-        for title, cols, items in groups:
-            box = QVBoxLayout()
-            box.setSpacing(2)
-            head = label(title, "cardtitle")
-            box.addWidget(head)
-            grid = QGridLayout()
-            grid.setHorizontalSpacing(0)
-            grid.setVerticalSpacing(2)
-            for column in range(cols):
-                grid.setColumnMinimumWidth(column, 68)
-                grid.setColumnStretch(column, 1)
+        self.tiles = {}
+        for _title, _cols, items in groups:
             for key, glyph, name, hint in items:
-                tile = tiles.GlassTile(glyph, name, hint, size=50, width=68)
+                tile = tiles.GlassTile(glyph, name, hint, size=56, width=CELL)
                 tile.setProperty("app", key)
                 tile.installEventFilter(self.drag)
                 tile.clicked.connect(lambda _=False, k=key, w=tile: self.opened.emit(k, w))
                 self.tiles[key] = tile
-            box.addLayout(grid)
-            box.addStretch()
-            h.addLayout(box, cols)
-            self.boxes.append(box)
-            self.grids.append(grid)
         self.place()
         self.panel.setContextMenuPolicy(Qt.CustomContextMenu)
         self.panel.customContextMenuRequested.connect(lambda p: homegrid.reset_menu(self, self.panel.mapToGlobal(p)))
@@ -246,30 +262,34 @@ class Home(QWidget):
 
     # ---- порядок значков
     def place(self):
-        for grid in self.grids:
-            while grid.count():
-                grid.takeAt(0)
-        for grid, row, (_title, cols, _items) in zip(self.grids, self.order, self.groups):
-            for i, key in enumerate(row):
-                grid.addWidget(self.tiles[key], i // cols, i % cols)
+        while self.grid.count():
+            self.grid.takeAt(0)
+        for column in range(MAX_COLUMNS):
+            used = column < self.columns
+            self.grid.setColumnMinimumWidth(column, CELL if used else 0)
+            self.grid.setColumnStretch(column, 1 if used else 0)
+        for i, key in enumerate(self.order):
+            self.grid.addWidget(self.tiles[key], i // self.columns, i % self.columns)
+        rows = (len(self.order) + self.columns - 1) // self.columns
+        self.panel.setFixedHeight(rows * 92 + (rows - 1) * 10 + 8)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        columns = max(MIN_COLUMNS, min(MAX_COLUMNS, self.width() // 94))
+        if columns != self.columns:
+            self.columns = columns
+            self.place()
 
     def drop(self, key, pos):
         """pos — глобальная точка, где отпустили значок."""
-        local = self.panel.mapFromGlobal(pos)
-        if not self.panel.rect().contains(local):
+        if not self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
             return
-        caps = [cols * homegrid.ROWS for _title, cols, _items in self.groups]
-        group = index = None
         for other, tile in self.tiles.items():
             if other != key and tile.rect().contains(tile.mapFromGlobal(pos)):
-                group = next(i for i, row in enumerate(self.order) if other in row)
-                index = self.order[group].index(other)
-        if group is None:                                   # пустое место внутри группы — в её конец
-            group = next((i for i, box in enumerate(self.boxes)
-                          if box.geometry().left() <= local.x() <= box.geometry().right()), None)
-        if group is not None and homegrid.move(self.order, caps, key, group, index):
-            self.place()
-            self.save_order()
+                if homegrid.move(self.order, key, self.order.index(other)):
+                    self.place()
+                    self.save_order()
+                return
 
     def reset_order(self):
         self.order = homegrid.arrange(self.groups, {})
@@ -277,7 +297,7 @@ class Home(QWidget):
         self.save_order()
 
     def save_order(self):
-        self.cfg.home_order = {title: list(row) for (title, _c, _i), row in zip(self.groups, self.order)}
+        self.cfg.home_order = {"all": list(self.order)}
         self.cfg.save()
         self.update()
 
@@ -311,9 +331,8 @@ class Home(QWidget):
 
     def paintEvent(self, _):
         p = QPainter(self)
-        left = self.hero.geometry().right() - 30
-        draw_plane(p, QRectF(left, 0, self.width() - left, self.panel.y() - 4), 1.0, self.strips)
-        soft_shadow(p, QRectF(self.panel.geometry()), 24)
+        # самолёт во весь экран, чуть приглушён, чтобы значки читались
+        draw_plane(p, QRectF(0, 30, self.width(), self.height() - 40), 0.72 if theme.NAME == "dark" else 0.6, self.strips)
 
     def set_ic(self, state: str) -> None:
         self.ic_state = state
