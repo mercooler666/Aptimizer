@@ -500,3 +500,58 @@ EN.update({
     'Если проблема осталась, отправьте отчёт в ИИ-анализ.': 'If the problem remains, run the AI analysis.',
 })
 EN['План питания уже подходящий, поэтому дело в скрытом параметре плана. В командной строке от администратора: powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES 100, затем powercfg /setactive SCHEME_CURRENT'] = 'The power plan is already right, so a hidden plan setting is the cause. In an administrator command prompt: powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES 100, then powercfg /setactive SCHEME_CURRENT'
+
+# ---- обновление
+EN.update({
+    'Дождитесь окончания обновления.': 'Wait for the update to finish.',
+    'Загрузка обновления: {n}%': 'Downloading update: {n}%',
+    'Проверяю обновления…': 'Checking for updates…',
+    '⬇ Обновить до v{v}': '⬇ Update to v{v}',
+    'Не удалось проверить обновления:\n{e}': 'Could not check for updates:\n{e}',
+    'v{v} · последняя версия': 'v{v} · up to date',
+    'Дождитесь окончания текущей операции и повторите.': 'Wait for the current operation to finish and try again.',
+    'Обновить Aptimizer до версии {v}? Программа перезапустится.': 'Update Aptimizer to version {v}? The app will restart.',
+    'Не удалось обновить:\n{e}': 'Update failed:\n{e}',
+    'В релизе нет файла для обновления': 'The release has no update file',
+    'Архив обновления повреждён': 'The update archive is damaged',
+})
+
+# ---- мои моды
+EN.update({
+    'Все моды': 'All mods',
+    'Складной телефон в кабине': 'Foldable phone in the cockpit',
+    'Складывается и раскладывается с анимацией; на внешнем экране — ваша картинка.': 'Folds and unfolds with animation; the cover screen shows your picture.',
+    'HSD: подвижная карта, бумажные карты DCS (Кавказ, Персидский залив, Сирия), свои, враги и зоны ПВО, точки маршрута.': 'HSD: moving map, DCS paper charts (Caucasus, Persian Gulf, Syria), friendlies, enemies and air defence zones, waypoints.',
+    'FUEL: остаток топлива, расход и время до опустошения баков.': 'FUEL: remaining fuel, flow and time left.',
+    'APT: ближайшие аэродромы, поиск, полосы, частоты и DIRECT TO.': 'APT: nearest airfields, search, runways, frequencies and DIRECT TO.',
+    'MEDIA: свои фото и видео на экран телефона.': 'MEDIA: your own photos and videos on the phone screen.',
+    'GAME: шашки против бота и SKY GATES.': 'GAME: draughts against a bot and SKY GATES.',
+    'CAM: камера заднего вида (экспериментальная). COM на телефоне пока недоступен.': 'CAM: rear view camera (experimental). COM is not available on the phone yet.',
+    'Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.': 'Foldable iPhone in the F-15C cockpit. Right click or Ctrl+Shift+F to unfold.',
+    'CALL TOWER на F-15C не проверен.': 'CALL TOWER is not confirmed on the F-15C.',
+    'Складной iPhone в кабине MiG-29A Fulcrum (Full Fidelity). Правый клик или Ctrl+Shift+F — разложить.': 'Foldable iPhone in the MiG-29A Fulcrum (Full Fidelity) cockpit. Right click or Ctrl+Shift+F to unfold.',
+    'CALL TOWER выбирает канал башни на радиостанции Р-862 и открывает радиоменю.': 'CALL TOWER selects the tower channel on the R-862 radio and opens the radio menu.',
+    'Установить': 'Install',
+    'Удалить с ПК': 'Remove from PC',
+    'Страница на GitHub ↗': 'GitHub page ↗',
+    'Выполняется…': 'Working…',
+    'Укажите папку Saved Games\\DCS в Настройках.': 'Set the Saved Games\\DCS folder in Settings.',
+    'Установлен: v{v}': 'Installed: v{v}',
+    'Не установлен': 'Not installed',
+    'на GitHub: v{v}': 'on GitHub: v{v}',
+    'Найдена старая версия F15C_Apache_Iphone.': 'Old version F15C_Apache_Iphone found.',
+    'Переустановить': 'Reinstall',
+    'Мод будет установлен в {path}. В Scripts\\Export.lua может добавиться одна строка (копия файла сохраняется). Продолжить?': 'The mod will be installed to {path}. One line may be added to Scripts\\Export.lua (a copy of the file is kept). Continue?',
+    'Старая папка F15C_Apache_Iphone будет перемещена в Корзину, ваши картинки и видео из scrn перенесутся в новый мод.': 'The old F15C_Apache_Iphone folder will be moved to the Recycle Bin; your pictures and videos from scrn are copied into the new mod.',
+    'Мод установлен.': 'Mod installed.',
+    'Удалить мод с компьютера?': 'Remove the mod from this computer?',
+    'Папка мода вместе с вашими картинками и видео будет перемещена в Корзину.': 'The mod folder, including your pictures and videos, will be moved to the Recycle Bin.',
+    'Мод удалён.': 'Mod removed.',
+    'Сначала закройте DCS.': 'Close DCS first.',
+    'Сначала уберите старую версию F15C_Apache_Iphone: иначе загрузятся два телефона.': 'Remove the old F15C_Apache_Iphone first, otherwise two phones will load.',
+    'В релизе нет архива этого мода': 'The release has no archive for this mod',
+    'Архив мода содержит неожиданные файлы — установка отменена': 'The mod archive has unexpected files — install cancelled',
+    'Не удалось переместить папку мода в Корзину (файлы заняты?)': 'Could not move the mod folder to the Recycle Bin (files in use?)',
+})
+
+EN.update({'Обновить мод': 'Update mod'})

@@ -1,0 +1,140 @@
+"""Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
+from __future__ import annotations
+
+from .core import mymods
+from .core.config import backup_dir
+from .logo import ASSETS
+from PySide6.QtGui import QPixmap
+
+from .ui_common import *  # noqa: F403
+
+FEATURES = (
+    "Складывается и раскладывается с анимацией; на внешнем экране — ваша картинка.",
+    "HSD: подвижная карта, бумажные карты DCS (Кавказ, Персидский залив, Сирия), свои, враги и зоны ПВО, точки маршрута.",
+    "FUEL: остаток топлива, расход и время до опустошения баков.",
+    "APT: ближайшие аэродромы, поиск, полосы, частоты и DIRECT TO.",
+    "MEDIA: свои фото и видео на экран телефона.",
+    "GAME: шашки против бота и SKY GATES.",
+    "CAM: камера заднего вида (экспериментальная). COM на телефоне пока недоступен.",
+)
+# ключ мода -> (название, подпись, картинки, примечание)
+PAGES = {
+    "f15": ("iPhone Duo — F-15C", "Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.",
+            ("phone_f15.jpg", "phone_f15_2.jpg"), "CALL TOWER на F-15C не проверен."),
+    "mig29": ("iPhone Duo — MiG-29A Fulcrum (FF)", "Складной iPhone в кабине MiG-29A Fulcrum (Full Fidelity). Правый клик или Ctrl+Shift+F — разложить.",
+              ("phone_mig29.jpg",), "CALL TOWER выбирает канал башни на радиостанции Р-862 и открывает радиоменю."),
+}
+
+
+class MyModPage(QWidget):
+    def __init__(self, cfg: Config, key: str):
+        super().__init__()
+        self.cfg, self.key = cfg, key
+        self.latest: mymods.Latest | None = None
+        self.busy = False
+        title, sub, images, note = PAGES[key]
+        v = QVBoxLayout(self)
+        v.setContentsMargins(28, 20, 28, 20)
+        v.setSpacing(10)
+        v.addLayout(page_header(title, sub))
+        sa, lay = scroll_list()
+        row = QHBoxLayout()
+        for name in images:
+            pic = QLabel()
+            pm = QPixmap(str(ASSETS / name))
+            if not pm.isNull():
+                pic.setPixmap(pm.scaledToHeight(250, Qt.SmoothTransformation))
+            row.addWidget(pic)
+        row.addStretch()
+        lay.insertLayout(lay.count() - 1, row)
+        for text in (*FEATURES, note):
+            lay.insertWidget(lay.count() - 1, label("• " + tr(text), wrap=True))
+        v.addWidget(sa, 1)
+        self.status = label("", "muted", True)
+        v.addWidget(self.status)
+        h = QHBoxLayout()
+        self.go = QPushButton("Установить")
+        self.go.setObjectName("primary")
+        self.go.clicked.connect(self.install)
+        self.delete = QPushButton("Удалить с ПК")
+        self.delete.clicked.connect(self.remove)
+        page = QPushButton("Страница на GitHub ↗")
+        page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(mymods.PAGE_URL)))
+        h.addWidget(self.go)
+        h.addWidget(self.delete)
+        h.addStretch()
+        h.addWidget(page)
+        v.addLayout(h)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.render()
+        if not self.busy:
+            self.check()
+
+    def check(self):
+        def done(res, err):
+            self.latest = res
+            self.render(str(err) if err else "")
+        run_async(mymods.latest, done)
+
+    def render(self, error=""):
+        user = self.cfg.user
+        have = bool(user) and self.key in mymods.installed(user)
+        ver = mymods.version(user) if have else ""
+        new = self.latest.version if self.latest else ""
+        if self.busy:
+            text = tr("Выполняется…")
+        elif not user:
+            text = tr("Укажите папку Saved Games\\DCS в Настройках.")
+        else:
+            text = tr("Установлен: v{v}").format(v=ver) if have else tr("Не установлен")
+            if new:
+                text += " · " + tr("на GitHub: v{v}").format(v=new)
+            elif error:
+                text += " · " + tr(error)
+            if self.key == "f15" and mymods.has_legacy(user):
+                text += "\n" + tr("Найдена старая версия F15C_Apache_Iphone.")
+        self.status.setText(text)
+        if not have:
+            self.go.setText(tr("Установить"))
+        else:
+            self.go.setText(tr("Обновить мод") if new and new != ver else tr("Переустановить"))
+        self.go.setEnabled(not self.busy and bool(user) and bool(new))
+        self.delete.setEnabled(not self.busy and have)
+
+    def _run(self, work, ok_text):
+        self.busy = True
+        self.render()
+
+        def done(_res, err):
+            self.busy = False
+            self.render()
+            if err:
+                warn(self, tr(str(err)))
+            else:
+                info(self, ok_text)
+        run_async(work, done)
+
+    def install(self):
+        user, rel = self.cfg.user, self.latest
+        legacy = self.key == "f15" and mymods.has_legacy(user)
+        text = tr("Мод будет установлен в {path}. В Scripts\\Export.lua может добавиться одна строка (копия файла сохраняется). Продолжить?").format(
+            path=user / mymods.FOLDER)
+        if legacy:
+            text += "\n\n" + tr("Старая папка F15C_Apache_Iphone будет перемещена в Корзину, ваши картинки и видео из scrn перенесутся в новый мод.")
+        if not ask(self, text):
+            return
+        backups = backup_dir("settings") / "mymods"
+        self._run(lambda: mymods.install(user, self.key, rel, backups, replace_legacy=legacy), "Мод установлен.")
+
+    def remove(self):
+        user = self.cfg.user
+        last = mymods.installed(user) == [self.key]
+        text = tr("Удалить мод с компьютера?")
+        if last:
+            text += "\n\n" + tr("Папка мода вместе с вашими картинками и видео будет перемещена в Корзину.")
+        if not ask(self, text):
+            return
+        backups = backup_dir("settings") / "mymods"
+        self._run(lambda: mymods.remove(user, self.key, backups), "Мод удалён.")

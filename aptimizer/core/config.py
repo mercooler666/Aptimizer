@@ -85,6 +85,7 @@ class Config:
         if f.is_file():
             try:
                 raw = json.loads(f.read_text("utf-8"))
+                cfg._extra = {k: v for k, v in raw.items() if k not in asdict(cfg)}
                 for k, default in asdict(cfg).items():
                     if k in raw and isinstance(raw[k], type(default)):
                         setattr(cfg, k, raw[k])
@@ -109,7 +110,7 @@ class Config:
 
     def save(self) -> None:
         (data_dir() / "config.json").write_text(
-            json.dumps(asdict(self), ensure_ascii=False, indent=2), "utf-8")
+            json.dumps({**getattr(self, "_extra", {}), **asdict(self)}, ensure_ascii=False, indent=2), "utf-8")
 
     @property
     def user(self) -> Path | None:

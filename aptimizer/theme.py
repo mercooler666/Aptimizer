@@ -139,6 +139,9 @@ def _draw(p: QPainter, key: str) -> None:
         line(3, 11, 12, 3.5, 21, 11)
         line(5.5, 9.5, 5.5, 20.5, 18.5, 20.5, 18.5, 9.5)
         line(10, 20.5, 10, 14, 14, 14, 14, 20.5)
+    elif key == "phone":        # смартфон
+        p.drawRoundedRect(QRectF(6.5, 2.5, 11, 19), 2.5, 2.5)
+        line(10.5, 18.5, 13.5, 18.5)
     elif key == "settings":     # шестерёнка
         circle(12, 12, 6.5)
         circle(12, 12, 2.5)

@@ -6,12 +6,15 @@ from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
 from . import i18n, logo, theme
+from . import __version__
+from .core import updater
 from .core import ai, cleaner, collect, controls, paths, secret, system, vrsoft
 from .core.cleaner import human
 from .glass import GlassBar, GlassTile, IconScreen, wallpaper
 from .ui_common import *  # noqa: F403
 from .ui_dlss import DlssPage
 from .ui_mods import ModsPage
+from .ui_mymods import MyModPage
 from .ui_presets import PresetsPage
 from .ui_trouble import TroubleshootPage
 
@@ -782,6 +785,92 @@ class AiPage(QWidget):
         self.out.setMarkdown(res)
 
 
+# ---------------------------------------------------------------- update
+class UpdateBar(QPushButton):
+    """Кнопка внизу справа: версия программы, а когда вышла новая — обновление по нажатию."""
+    progress = Signal(int)
+
+    def __init__(self):
+        super().__init__()
+        self.release = None
+        self.busy = False
+        self.setObjectName("glass")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setStyleSheet("padding: 2px 12px; border-radius: 10px; font-size: 12px;")
+        self.setText(f"v{__version__}")
+        self.clicked.connect(self.on_click)
+        self.progress.connect(lambda n: self.setText(tr("Загрузка обновления: {n}%").format(n=n)))
+        self.check(silent=True)
+
+    def row(self):
+        bar = GlassBar()
+        bar.lay.setContentsMargins(14, 7, 14, 13)
+        bar.lay.addWidget(self)
+        h = QHBoxLayout()
+        h.addStretch()
+        h.addWidget(bar)
+        return h
+
+    def on_click(self):
+        if self.release:
+            self.install()
+        else:
+            self.check(silent=False)
+
+    def check(self, silent):
+        if not silent:
+            self.setEnabled(False)
+            self.setText(tr("Проверяю обновления…"))
+
+        def done(res, err):
+            self.setEnabled(True)
+            self.release = res
+            if res:
+                self.setText(tr("⬇ Обновить до v{v}").format(v=res.version))
+            elif err or silent:
+                self.setText(f"v{__version__}")
+                if err and not silent:
+                    warn(self.window(), tr("Не удалось проверить обновления:\n{e}").format(e=tr(str(err))))
+            else:
+                self.setText(tr("v{v} · последняя версия").format(v=__version__))
+        run_async(lambda: updater.check(__version__), done)
+
+    def install(self):
+        if not updater.can_self_update():
+            QDesktopServices.openUrl(QUrl(updater.RELEASES_URL))
+            return
+        if self._other_tasks():
+            info(self.window(), "Дождитесь окончания текущей операции и повторите.")
+            return
+        rel = self.release
+        if not ask(self.window(), tr("Обновить Aptimizer до версии {v}? Программа перезапустится.").format(v=rel.version)):
+            return
+        self.busy = True
+        self.setEnabled(False)
+        task = None
+
+        def done(src, err):
+            if not err and self._other_tasks(task):
+                err = "Дождитесь окончания текущей операции и повторите."
+            if not err:
+                try:
+                    updater.install(src)
+                except OSError as e:
+                    err = e
+            if err:
+                self.busy = False
+                self.setEnabled(True)
+                self.setText(tr("⬇ Обновить до v{v}").format(v=rel.version))
+                warn(self.window(), tr("Не удалось обновить:\n{e}").format(e=tr(str(err))))
+                return
+            QApplication.instance().quit()
+        task = run_async(lambda: updater.download(rel, self.progress.emit), done)
+
+    @staticmethod
+    def _other_tasks(own=None):
+        return any(t is not own and t.isRunning() for t in _alive)
+
+
 # ---------------------------------------------------------------- window
 _win = None
 API_PRESETS = ("https://openrouter.ai/api/v1", "https://api.groq.com/openai/v1", "https://api.openai.com/v1",
@@ -795,6 +884,9 @@ HOME = (("clean", "clean", "Очистка", "Кеши, скриншоты, по
         ("doctor", "diag", "Диагностика", "Поиск проблем, система, ИИ", "#d9545f"),
         ("settings", "settings", "Настройки", "Язык и пути к DCS", "#7d8799"))
 FOLDERS = {
+    "mods": ("Моды", (("modlist", "mods", "Все моды", "Установленные и библиотека", "#e8813a"),
+                      ("phone_f15", "phone", "iPhone F-15C", "Складной телефон в кабине", "#2f9bea"),
+                      ("phone_mig29", "phone", "MiG-29A Fulcrum", "Складной телефон в кабине", "#d9545f"))),
     "hangar": ("Ангар", (("controls", "controls", "Управление", "Экспорт и импорт биндов", "#3fae72"),
                         ("presets", "presets", "Пресеты", "Настройки графики", "#8b6fe0"),
                         ("dlss", "dlss", "DLSS", "Версии DLL и пресет", "#76b900"),
@@ -824,7 +916,7 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Aptimizer · DCS")
-        self.setMinimumSize(1010, 660)
+        self.setMinimumSize(1010, 700)
         self.resize(1180, 760)
         self.cfg = Config.load()
         i18n.set_lang(self.cfg.lang)
@@ -832,11 +924,12 @@ class MainWindow(QWidget):
         self.setWindowIcon(logo.icon())
         self.current = "home"
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 8, 16, 14)
+        root.setContentsMargins(16, 8, 16, 4)
         root.setSpacing(4)
         root.addLayout(self._top_bar())
 
-        self.pages = {"clean": CleanPage(self.cfg), "mods": ModsPage(self.cfg), "controls": ControlsPage(self.cfg),
+        self.pages = {"clean": CleanPage(self.cfg), "modlist": ModsPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
+                      "controls": ControlsPage(self.cfg),
                       "presets": PresetsPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
                       "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg)}
         self.pages["settings"].changed.connect(self.reload_all)
@@ -849,6 +942,8 @@ class MainWindow(QWidget):
         for w in (*self.screens.values(), *self.pages.values()):
             self.stack.addWidget(w)
         root.addWidget(self.stack, 1)
+        self.updates = UpdateBar()
+        root.addLayout(self.updates.row())
         self.go("home")
         self.startup_backup()
         self.timer = QTimer(self, interval=3000, timeout=self.poll)
@@ -955,6 +1050,9 @@ class MainWindow(QWidget):
             self.pages[self.current].reload()
 
     def set_language(self, lang):
+        if self.updates.busy:           # пересоздание окна оборвало бы обновление
+            info(self, "Дождитесь окончания обновления.")
+            return
         self.cfg.lang = lang
         self.cfg.save()          # новое окно читает настройки с диска
         i18n.set_lang(lang)
