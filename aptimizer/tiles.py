@@ -1,0 +1,294 @@
+"""Стеклянные иконки-сквирклы (суперэллипсы): фон-линза, блики, кромка и белый объёмный знак."""
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import (QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient)
+from PySide6.QtWidgets import QPushButton as _Button, QSizePolicy
+
+from . import theme
+from .i18n import tr
+
+_cache: dict[tuple, QPixmap] = {}
+
+
+def squircle(r: QRectF, n: float = 4.6) -> QPainterPath:
+    a, b, c = r.width() / 2, r.height() / 2, r.center()
+    path = QPainterPath()
+    for i in range(121):
+        t = math.tau * i / 120
+        x, y = math.cos(t), math.sin(t)
+        q = QPointF(c.x() + a * math.copysign(abs(x) ** (2 / n), x), c.y() + b * math.copysign(abs(y) ** (2 / n), y))
+        path.lineTo(q) if i else path.moveTo(q)
+    path.closeSubpath()
+    return path
+
+
+def _white(a: int) -> QColor:
+    return QColor(255, 255, 255, a)
+
+
+# ---------------------------------------------------------------- знаки (сетка 24x24)
+def _glyph(p: QPainter, key: str) -> None:
+    ink, hole = p.brush(), QColor(30, 30, 34)
+
+    def poly(*xy, color=None):
+        path = QPainterPath(QPointF(xy[0], xy[1]))
+        for i in range(2, len(xy), 2):
+            path.lineTo(xy[i], xy[i + 1])
+        path.closeSubpath()
+        p.fillPath(path, color or ink)
+
+    def box(x, y, w, h, r=1.5, color=None):
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(x, y, w, h), r, r)
+        p.fillPath(path, color or ink)
+
+    def dot(x, y, r, color=None):
+        path = QPainterPath()
+        path.addEllipse(QPointF(x, y), r, r)
+        p.fillPath(path, color or ink)
+
+    def line(x1, y1, x2, y2, w=2.0, color=None):
+        p.strokePath(_seg(x1, y1, x2, y2), QPen(color or QColor(255, 255, 255), w, Qt.SolidLine, Qt.RoundCap))
+
+    if key == "trash":
+        box(4, 5.4, 16, 2.6, 1.2)
+        box(9, 2.8, 6, 3, 1.2)
+        poly(6, 9.3, 18, 9.3, 17, 21, 7, 21)
+        for x in (9.6, 12, 14.4):
+            line(x, 11.5, x, 18.5, 1.1, hole)
+    elif key == "photo":
+        box(2.5, 7, 19, 13, 3)
+        poly(8, 7.5, 9.6, 4.5, 14.4, 4.5, 16, 7.5)
+        dot(12, 13.4, 4.4, hole)
+        dot(12, 13.4, 2.6)
+    elif key == "replay":
+        box(2.5, 5, 19, 14, 3)
+        poly(10, 8.5, 16, 12, 10, 15.5, color=hole)
+        for x in (4.2, 19.8):
+            for y in (7.5, 12, 16.5):
+                dot(x, y, 0.8, hole)
+    elif key == "spark":
+        for cx, cy, r in ((10, 12.5, 8), (18, 6, 4), (18.5, 18, 3)):
+            poly(cx, cy - r, cx + r * .26, cy - r * .26, cx + r, cy, cx + r * .26, cy + r * .26, cx, cy + r,
+                 cx - r * .26, cy + r * .26, cx - r, cy, cx - r * .26, cy - r * .26)
+    elif key == "saved":            # папка
+        poly(2.5, 5.5, 9, 5.5, 11, 8, 21.5, 8, 21.5, 19.5, 2.5, 19.5)
+        line(4.5, 10.8, 19.5, 10.8, 1.1, hole)
+    elif key == "library":          # слои
+        poly(12, 2.8, 21.5, 8, 12, 13.2, 2.5, 8)
+        for y in (12.2, 16.2):
+            p.strokePath(_chain(3, y, 12, y + 5, 21, y), QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    elif key == "apache":           # вертолёт
+        line(3, 4.6, 19, 4.6, 1.6)
+        line(11, 5, 11, 8, 2)
+        poly(5, 11, 8.5, 8, 13.5, 8, 16, 12, 22, 12.5, 22, 14, 15, 15.5, 13, 17.5, 7, 17.5, 4.5, 15)
+        line(21.5, 9.5, 21.5, 15.5, 1.6)
+        line(6, 20.5, 15, 20.5, 1.6)
+        line(8, 17.5, 7.5, 20.3, 1.2)
+        line(12, 17.5, 12.5, 20.3, 1.2)
+    elif key == "livery":
+        line(20.5, 3.5, 11.5, 12.5, 3.6)
+        dot(8, 16.3, 4.2)
+        poly(4.2, 17, 2.5, 21.8, 8.5, 20.3)
+    elif key == "f15":
+        poly(12, 1.8, 13.4, 7, 13.6, 10, 21.8, 15.4, 21.8, 17, 14.4, 16, 14.2, 18.4, 17.4, 21, 17.4, 22, 13, 21.2,
+             12, 22, 11, 21.2, 6.6, 22, 6.6, 21, 9.8, 18.4, 9.6, 16, 2.2, 17, 2.2, 15.4, 10.4, 10, 10.6, 7)
+    elif key == "mig":
+        poly(12, 1.8, 13, 7, 15.5, 11, 22, 17.5, 21.5, 18.8, 15, 17, 15, 19, 18, 21.2, 14, 21.6, 12, 20, 10, 21.6,
+             6, 21.2, 9, 19, 9, 17, 2.5, 18.8, 2, 17.5, 8.5, 11, 11, 7)
+    elif key == "bulb":
+        dot(12, 10, 6.6)
+        box(9, 16, 6, 2.2, .8)
+        box(9.8, 19, 4.4, 2.2, 1)
+    elif key == "video":
+        box(2.5, 7.5, 13.5, 11, 3)
+        poly(16.5, 11.5, 21.8, 8, 21.8, 18, 16.5, 14.5)
+    elif key == "vr":
+        box(2.5, 6.5, 19, 11.5, 4.5)
+        dot(8, 12, 2.6, hole)
+        dot(16, 12, 2.6, hole)
+        poly(9.6, 18.5, 12, 15, 14.4, 18.5, color=hole)
+    elif key == "smoke":            # самолётик и клубы дыма
+        poly(21.8, 4.2, 15.5, 6.6, 12.8, 4.4, 12, 5.2, 13.6, 8, 11.8, 10, 10, 9.6, 9.4, 10.4, 12, 12, 13.6, 14.6,
+             14.4, 14, 14, 12.2, 16, 10.4, 18.8, 12, 19.6, 11.2, 17.4, 8.5)
+        for x, y, r in ((9, 15, 2.2), (6, 17.4, 2.8), (3.6, 20.2, 2.2), (9.4, 18.6, 1.8)):
+            dot(x, y, r)
+    elif key == "boom":             # конус пара
+        poly(3, 12, 14, 3.5, 14, 20.5)
+        line(15.5, 3, 15.5, 21, 1.4)
+        poly(9, 10.8, 22, 12, 9, 13.2, color=hole)
+        line(16.5, 12, 22, 12, 2.2)
+    elif key == "monitor":          # круг-индикатор
+        arc = QPainterPath()
+        arc.arcMoveTo(QRectF(3.5, 3.5, 17, 17), 225)
+        arc.arcTo(QRectF(3.5, 3.5, 17, 17), 225, -270)
+        p.strokePath(arc, QPen(QColor(255, 255, 255), 3, Qt.SolidLine, Qt.RoundCap))
+        line(12, 12, 16.2, 8, 2.2)
+        dot(12, 12, 2.4)
+    elif key == "dev":              # код в камере
+        for pts in ((8, 6, 2.8, 12, 8, 18), (16, 6, 21.2, 12, 16, 18)):
+            p.strokePath(_chain(*pts), QPen(QColor(255, 255, 255), 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        dot(12, 12, 2.8)
+    elif key == "repair":           # гаечный ключ
+        p.strokePath(_chain(7, 17, 13.5, 10.5), QPen(QColor(255, 255, 255), 3.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.strokePath(_chain(18.6, 6.4, 16, 9, 15, 8, 17.6, 5.4, 14, 5, 12, 8, 13, 11, 16, 12, 19, 10, 18.6, 6.4),
+                     QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    elif key == "chat":             # облачко с точками
+        p.strokePath(_chain(4, 5.5, 20, 5.5, 20, 15.5, 11, 15.5, 7, 19.5, 7, 15.5, 4, 15.5, 4, 5.5),
+                     QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        for x in (8.5, 12, 15.5):
+            dot(x, 10.5, 1.3)
+    elif key == "reshade":          # круг, наполовину залитый
+        p.strokePath(_chain(12, 4, 17.5, 6.5, 20, 12, 17.5, 17.5, 12, 20, 6.5, 17.5, 4, 12, 6.5, 6.5, 12, 4),
+                     QPen(QColor(255, 255, 255), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        for y, r in ((8, 1.8), (12, 2.6), (16, 1.8)):
+            dot(14.5, y, r)
+    elif key == "gamepad":
+        box(2, 7, 20, 11.5, 5.5)
+        line(5.8, 12.7, 10, 12.7, 1.6, hole)
+        line(7.9, 10.6, 7.9, 14.8, 1.6, hole)
+        dot(15.4, 11.3, 1.25, hole)
+        dot(18, 14, 1.25, hole)
+    elif key == "sliders":
+        for y, x in ((5.5, 15), (12, 8), (18.5, 14)):
+            line(3, y, 21, y, 2)
+            dot(x, y, 3)
+    elif key == "chip":
+        box(5.5, 5.5, 13, 13, 2.5)
+        for t in (8.5, 12, 15.5):
+            for a, b in (((t, 2.5), (t, 5)), ((t, 19), (t, 21.5)), ((2.5, t), (5, t)), ((19, t), (21.5, t))):
+                line(*a, *b, 1.5)
+        f = QFont("Segoe UI")
+        f.setPixelSize(7)
+        f.setBold(True)
+        word = QPainterPath()
+        word.addText(8.3, 14.6, f, "AI")
+        p.fillPath(word, hole)
+    elif key == "bolt":
+        poly(13.5, 2, 4.5, 13.8, 11, 13.8, 10, 22, 19.5, 9.8, 13, 9.8)
+    elif key == "trouble":
+        p.strokePath(_circle(10, 10, 6.6), QPen(QColor(255, 255, 255), 2.6))
+        line(15, 15, 20.5, 20.5, 3.6)
+        line(7.5, 10, 12.5, 10, 2)
+        line(10, 7.5, 10, 12.5, 2)
+    elif key == "pulse":
+        p.strokePath(_chain(2.5, 13, 7, 13, 9.5, 5, 14, 20, 16.5, 13, 21.5, 13),
+                     QPen(QColor(255, 255, 255), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    elif key == "brain":
+        for x, y, r in ((8.6, 8, 4.4), (15.4, 8, 4.4), (6.8, 13.6, 4.2), (17.2, 13.6, 4.2), (9.6, 17, 3.8), (14.4, 17, 3.8)):
+            dot(x, y, r)
+        line(12, 4.5, 12, 20.5, 1.2, hole)
+
+
+def _seg(x1, y1, x2, y2) -> QPainterPath:
+    path = QPainterPath(QPointF(x1, y1))
+    path.lineTo(x2, y2)
+    return path
+
+
+def _chain(*xy) -> QPainterPath:
+    path = QPainterPath(QPointF(xy[0], xy[1]))
+    for i in range(2, len(xy), 2):
+        path.lineTo(xy[i], xy[i + 1])
+    return path
+
+
+def _circle(x, y, r) -> QPainterPath:
+    path = QPainterPath()
+    path.addEllipse(QPointF(x, y), r, r)
+    return path
+
+
+def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float) -> QPixmap:
+    key = (glyph, size, hot, ratio)
+    if key in _cache:
+        return _cache[key]
+    pad = 8
+    pm = QPixmap(int((size + 2 * pad) * ratio), int((size + 2 * pad) * ratio))
+    pm.setDevicePixelRatio(ratio)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    r = QRectF(pad, pad, size, size)
+    shape = squircle(r)
+    for i in range(6, 0, -1):                                          # матовое свечение по краю
+        p.strokePath(shape, QPen(_white((9 if hot else 4)), i * 2.2))
+    body = QLinearGradient(r.topLeft(), r.bottomRight())
+    body.setColorAt(0, QColor(112, 112, 118) if hot else QColor(84, 84, 90))
+    body.setColorAt(0.45, QColor(38, 38, 42))
+    body.setColorAt(1, QColor(20, 20, 23))
+    p.fillPath(shape, body)
+    p.save()
+    p.setClipPath(shape)
+    top = QLinearGradient(0, r.top(), 0, r.top() + size * 0.52)          # выпуклый блик
+    top.setColorAt(0, _white(150 if hot else 108))
+    top.setColorAt(1, _white(6))
+    gloss = QPainterPath()
+    gloss.addEllipse(QRectF(r.left() - size * 0.22, r.top() - size * 0.62, size * 1.44, size * 1.1))
+    p.fillPath(gloss, top)
+    glow = QRadialGradient(QPointF(r.center().x(), r.bottom() + size * 0.08), size * 0.62)   # каустика снизу
+    glow.setColorAt(0, _white(110 if hot else 72))
+    glow.setColorAt(1, _white(0))
+    p.fillRect(r, glow)
+    p.restore()
+    rim = QLinearGradient(r.topLeft(), r.bottomRight())
+    for stop, a in ((0, 235), (0.3, 60), (0.68, 35), (1, 170)):
+        rim.setColorAt(stop, _white(a))
+    p.strokePath(shape, QPen(rim, 1.5))
+    k = size * 0.54 / 24
+    p.translate(r.center().x() - 12 * k, r.center().y() - 12 * k)
+    p.scale(k, k)
+    p.setPen(Qt.NoPen)
+    p.save()                                                             # тень знака внутри стекла
+    p.translate(0.5, 1.1)
+    p.setOpacity(0.35)
+    p.setBrush(QColor(0, 0, 0))
+    _glyph(p, glyph)
+    p.restore()
+    fill = QLinearGradient(0, 2, 0, 22)
+    fill.setColorAt(0, QColor(255, 255, 255))
+    fill.setColorAt(1, QColor(198, 200, 206))
+    p.setBrush(fill)
+    _glyph(p, glyph)
+    p.end()
+    _cache[key] = pm
+    return pm
+
+
+class GlassTile(_Button):
+    """Кнопка-приложение: стеклянный сквиркл и подпись под ним."""
+
+    def __init__(self, glyph: str, text: str, hint: str = "", size: int = 54, width: int = 72):
+        super().__init__()
+        self.glyph, self.text_ru, self.side = glyph, text, size
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName(tr(text))
+        if hint:
+            self.setToolTip(tr(hint))
+        # размеры — в стиле: общее правило QPushButton иначе сжимает кнопку
+        self.setStyleSheet(f"QPushButton {{ background: transparent; border: none; border-radius: 0; padding: 0;"
+                           f" min-width: {width}px; min-height: {size + 36}px; max-height: {size + 36}px; }}")
+        self.setMinimumSize(width, size + 36)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setAttribute(Qt.WA_Hover)
+
+    def sizeHint(self):
+        return QSize(self.minimumWidth(), self.side + 36)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        hot = self.underMouse() or self.hasFocus()
+        pm = icon_pixmap(self.glyph, self.side, hot, self.devicePixelRatioF())
+        x = (self.width() - self.side) / 2
+        p.drawPixmap(QPointF(x - 8, -6 + (1 if self.isDown() else 0)), pm)
+        if self.hasFocus():
+            p.strokePath(squircle(QRectF(x - 3, -1, self.side + 6, self.side + 6)), QPen(QColor(theme.C["glow"]), 1.4))
+        f = self.font()
+        f.setPixelSize(14 if self.side > 80 else 11)
+        p.setFont(f)
+        p.setPen(QColor(theme.C["strong" if hot else "text"]))
+        p.drawText(QRectF(0, self.side + 5, self.width(), 32), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, tr(self.text_ru))

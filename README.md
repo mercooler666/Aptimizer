@@ -6,7 +6,7 @@
 
 **Launcher and optimizer for DCS World on Windows — built with VR pilots in mind.**
 
-Clean shader caches · manage mods · back up your controls · swap DLSS · find what eats your FPS
+Clean shader caches · manage mods · tune cameras · check integrity · find what eats your FPS
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB)
@@ -19,6 +19,15 @@ Clean shader caches · manage mods · back up your controls · swap DLSS · find
 
 </div>
 
+## New in 0.9.0
+- New glass look, a home screen of app icons and a side menu you can hide (Ctrl+B).
+- **Integrity check estimate** on the home screen, and a **DCS repair** page that says what it will fix or delete, backs it up and can undo it.
+- **DevDCS settings** — camera speeds and properties from `View.lua`, with restore.
+- **ReShade** install through the official setup and complete removal with a backup.
+- **AI assistant** that can change DCS settings after you confirm, with undo.
+- **Monitoring** of CPU, GPU, memory and disk.
+- Updates itself at startup (can be turned off in Settings).
+
 ## Features
 
 ### 🧹 Cleanup
@@ -26,39 +35,47 @@ Clean shader caches · manage mods · back up your controls · swap DLSS · find
 - Sends screenshots and replays to the Recycle Bin instead of deleting them.
 
 ### 🧩 Mods
-- Shows what is installed in `Saved Games` and in the game folder, with sizes.
-- OVGME-style mod manager: enabling copies the files and backs up the originals, disabling rolls them back.
-- Disable a mod you dropped into `Saved Games\DCS\Mods` by hand: it moves to mod storage and can be switched back on from the library.
-- Tick several mods to enable or disable them in one go.
+- Three places: mods in **Saved Games**, the **mod library** and **Apache mods**, plus liveries.
+- Tick several mods to enable, disable, move to storage or delete them (to the Recycle Bin) in one go.
+- OVGME-style library: enabling copies the files and backs up the originals, disabling rolls them back.
 
-### 📱 My mods
-- **iPhone Duo (Fold)** for the F-15C and the MiG-29A Fulcrum (FF): a page with pictures and features for each.
-  - A foldable phone in a glass style: moving map with DCS charts and 1–640 km zoom, a Pilots app that finds every player and bot and shows them on the map, mission Weather, fuel, airfields, photos, games.
-  - The rear camera does not work yet. Some pictures on the page are preview renders, not game screenshots.
-- Install, update and remove straight from the [mod's GitHub releases](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS). The page shows the date and time of the release.
+### 📱 Apache mods
+Install, update and remove one or several at once.
 
-<img src="docs/mods.png" alt="iPhone Duo page">
+- **iPhone Duo (Fold)** for the F-15C and the MiG-29A from [iPhone-Duo-Fold-for-DCS](https://github.com/mercooler666/iPhone-Duo-Fold-for-DCS). The rear camera does not work yet; some pictures on the mod page are preview renders.
+- **Christmas lights** for the F-15C and C-130J from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS).
+- **Cine camera** — cinematic flybys around your aircraft with an editable motion curve. *Not yet tested in flight.*
+- **Empty hangar** — replaces one game script; the original is kept. *Not yet tested in game.*
+- **Smoke generator** — thickness, density and length of smoke pod trails. Idea and value sets: SR-F Smoke Editor by SR-F BlackHawk. Changes one game file (`smokeTrail.lua`), so IC may fail while it is on. *Not yet tested in game.*
+- **SonicBoom3D** — downloaded straight from [KanaiCasual/SonicBoom3D](https://github.com/KanaiCasual/SonicBoom3D) (first version by Bush_Wookiee_92). It is their mod and contains a DLL; Aptimizer does not bundle it and has not reviewed its source.
 
-- **Christmas lights** for the F-15C and C-130J from [ChristmasLights-for-DCS](https://github.com/mercooler666/ChristmasLights-for-DCS), built from your own game files.
+<img src="docs/mods.png" alt="Apache mods">
 
 ### ✈️ Hangar
 - **Controls** — export and import key bindings as one archive, with automatic backups.
 - **Graphics presets** — save, compare and switch graphics / VR settings. Only the `graphics`, `VR` and `views` sections of `options.lua` are touched.
 - **DLSS / FSR / XeSS** — swap DLL versions, restore the originals, choose the NVIDIA DLSS render preset.
 - **Game mode** — close background programs and launch DCS with high priority.
+- **DevDCS settings** — mouse, zoom and free camera speeds. By default writes your own `Saved Games\DCS\Config\View\View.lua` (as Eagle Dynamics recommends); the root game file is optional.
+- **ReShade** — downloads the official setup from reshade.me, checks its signature and opens it for DCS. Removal keeps copies of everything.
 
 ### 🩺 Diagnostics
 - **Troubleshooter** — reads `dcs.log`, `options.lua` and PC checks to point out FPS, game and VR problems.
 - **System** — VR software, active OpenXR runtime, Windows gaming settings and hardware.
+- **Integrity check** — an estimate from signs of changed files. It is not the real check: only a server gives the answer.
+- **DCS repair** — removes only what it can identify (its own changes, files listed by a mod's manifest, ReShade); everything else goes to the Steam or DCS updater file verification.
+- **Monitoring** — live rings for CPU, GPU, VRAM, memory, temperature and disk.
+- **AI assistant** — chat about DCS; it proposes changes to graphics settings, cameras and mods, and applies them only after you confirm.
 - **AI analysis** — optional tuning advice from Google Gemini, any OpenAI-compatible API (OpenRouter, Groq, Ollama, LM Studio…) or your own console agent.
 
 <div align="center">
-<img src="docs/hangar.png" width="49%" alt="Hangar">
-<img src="docs/ai.png" width="49%" alt="AI analysis">
+<img src="docs/hangar.png" width="49%" alt="DevDCS settings">
+<img src="docs/ai.png" width="49%" alt="AI assistant">
+<img src="docs/monitor.png" width="70%" alt="Monitoring">
 </div>
 
 ## Updates
-The button in the bottom right corner shows the current version. When a newer release is published, it turns into **Update** with the release date and time: Aptimizer downloads it, checks the SHA-256, replaces the program files and restarts. Your backups stay in place.
+At startup Aptimizer checks for a newer release, downloads it, checks the SHA-256, replaces the program files and restarts — unless DCS is running. Turn this off in Settings; the button at the bottom of the side menu then offers the update. Your backups stay in place.
 
 ## Getting started
 
@@ -83,10 +100,10 @@ build.bat
 ```
 
 ## Privacy and safety
-- AI analysis is off until you start it. You can preview the report, and nothing is sent without your confirmation.
+- AI features are off until you use them. The AI assistant sends your question with DCS settings and log errors to the provider you chose.
 - User name, PC name, IP addresses, e-mails and MAC addresses are removed from the report.
 - API keys are encrypted with Windows DPAPI and readable only by your Windows account.
-- Aptimizer changes files in your DCS folders when you use mods, presets, control import or DLL swapping. Keep your own backup of anything you cannot afford to lose.
+- Aptimizer changes files in your DCS folders when you use mods, presets, control import, DLL swapping, camera settings, repair, ReShade or confirmed AI changes. Copies are kept in `Backups`. Keep your own backup of anything you cannot afford to lose.
 
 ## Disclaimer
 Unofficial community tool. Not affiliated with or endorsed by Eagle Dynamics, NVIDIA or Meta. DCS World is a trademark of its owner.

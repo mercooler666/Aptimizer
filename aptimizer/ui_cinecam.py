@@ -1,0 +1,596 @@
+"""Страница CineCam: пресеты пролётов, редактор траектории и кривой скорости, управление из лаунчера."""
+from __future__ import annotations
+
+import copy
+import math
+
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import QDoubleSpinBox, QGridLayout, QListWidget, QSizePolicy
+
+from . import theme
+from .core import cinecam
+from .core.config import backup_dir
+from .ui_common import *  # noqa: F403
+
+# силуэт F-15: (вперёд, вправо) и (вперёд, вверх), метры
+TOP = [(9.7, 0), (5, 1), (2, 1.8), (-3, 6.5), (-5, 6.5), (-4.5, 2.5), (-7, 2.2), (-9.5, 4.3), (-10, 4.3), (-9.5, 1.5)]
+TOP += [(f, -r) for f, r in reversed(TOP[1:])]
+SIDE = [(9.7, 0), (7, 0.8), (5, 1.7), (3.5, 1.7), (2, 1), (-5, 0.9), (-7.5, 3.6), (-9, 3.6), (-9, 0.6), (-9.7, 0.3),
+        (-9, -0.7), (-3, -1.2), (6, -0.8)]
+
+
+class PathView(QWidget):
+    """Вид сверху (axis = 2: вправо) или сбоку (axis = 1: вверх). Самолёт смотрит носом вправо."""
+    changed = Signal()
+
+    def __init__(self, axis: int, title: str):
+        super().__init__()
+        self.axis, self.title = axis, title
+        self.shot, self.mark, self.drag, self.fit = None, None, None, None
+        self.setMinimumSize(200, 100)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_shot(self, shot):
+        self.shot, self.drag, self.fit = shot, None, None
+        self.update()
+
+    def _fit(self):
+        if self.drag is None or self.fit is None:      # во время перетаскивания масштаб не прыгает
+            pts = [(p[0], p[self.axis]) for p in self.shot["points"]] + [(12, 8), (-12, -8)]
+            x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
+            y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
+            k = min((self.width() - 30) / (x1 - x0), (self.height() - 36) / (y1 - y0))
+            self.fit = (k, (x0 + x1) / 2, (y0 + y1) / 2)
+        return self.fit
+
+    def _to(self, f, c):
+        k, cf, cc = self.fit
+        down = c - cc if self.axis == 2 else cc - c             # сверху: правое крыло вниз по экрану
+        return QPointF(self.width() / 2 + (f - cf) * k, self.height() / 2 + 8 + down * k)
+
+    def _from(self, pos):
+        k, cf, cc = self.fit
+        f = (pos.x() - self.width() / 2) / k + cf
+        d = (pos.y() - self.height() / 2 - 8) / k
+        return f, cc + d if self.axis == 2 else cc - d
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        C = theme.C
+        back = QColor(C["text"])
+        back.setAlpha(14)
+        p.setPen(Qt.NoPen)
+        p.setBrush(back)
+        p.drawRoundedRect(QRectF(self.rect()), 12, 12)
+        p.setPen(QColor(C["muted"]))
+        p.drawText(12, 20, tr(self.title))
+        if not self.shot:
+            return
+        self._fit()
+        body = QColor(C["text"])
+        body.setAlpha(80)
+        p.setBrush(body)
+        p.setPen(QPen(QColor(C["muted"]), 1))
+        p.drawPolygon(QPolygonF([self._to(f, c) for f, c in (TOP if self.axis == 2 else SIDE)]))
+        path = cinecam.Path3(self.shot["points"], self.shot["loop"])
+        line = QPainterPath(self._to(path.dense[0][0], path.dense[0][self.axis]))
+        for q in path.dense[1::4] + [path.dense[-1]]:
+            line.lineTo(self._to(q[0], q[self.axis]))
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor(C["accent"]), 2))
+        p.drawPath(line)
+        for i, q in enumerate(self.shot["points"]):
+            at = self._to(q[0], q[self.axis])
+            p.setPen(QPen(QColor(C["accent"]), 2))
+            p.setBrush(QColor("#3fae72") if i == 0 else QColor(C["accent"]) if i == len(self.shot["points"]) - 1 else QColor("#ffffff"))
+            p.drawEllipse(at, 5.5, 5.5)
+        if self.shot["aim"] == "aircraft":
+            at = self._to(self.shot["look"][0], self.shot["look"][self.axis])
+            p.setPen(QPen(QColor("#2f9bea"), 2))
+            p.setBrush(QColor("#2f9bea"))
+            p.drawPolygon(QPolygonF([at + QPointF(0, -6), at + QPointF(6, 0), at + QPointF(0, 6), at + QPointF(-6, 0)]))
+        if self.mark:                                        # камера во время проигрывания
+            cam, look = self.mark[:3], self.mark[3:6]
+            a, b = self._to(cam[0], cam[self.axis]), self._to(look[0], look[self.axis])
+            d = b - a
+            n = math.hypot(d.x(), d.y()) or 1
+            p.setPen(QPen(QColor("#f2b01e"), 2))
+            p.drawLine(a, a + d * (min(n, 46) / n))
+            p.setBrush(QColor("#f2b01e"))
+            p.drawEllipse(a, 7, 7)
+
+    def _hit(self, pos):
+        best = None
+        for i, q in enumerate(self.shot["points"]):
+            d = (self._to(q[0], q[self.axis]) - pos).manhattanLength()
+            if d < 16 and (best is None or d < best[0]):
+                best = (d, i)
+        if best:
+            return best[1]
+        if self.shot["aim"] == "aircraft":
+            look = self.shot["look"]
+            if (self._to(look[0], look[self.axis]) - pos).manhattanLength() < 14:
+                return "look"
+        return None
+
+    def mousePressEvent(self, e):
+        if not self.shot or self.fit is None:
+            return
+        hit = self._hit(e.position())
+        if e.button() == Qt.RightButton:
+            if isinstance(hit, int) and len(self.shot["points"]) > 2:
+                del self.shot["points"][hit]
+                self.changed.emit()
+        else:
+            self.drag = hit
+
+    def mouseMoveEvent(self, e):
+        if self.drag is None or not self.shot:
+            return
+        f, c = self._from(e.position())
+        f, c = max(-300, min(300, f)), max(-300, min(300, c))
+        if self.drag == "look":
+            same = self.shot["look"] == self.shot["look_end"]
+            self.shot["look"][0], self.shot["look"][self.axis] = f, c
+            if same:
+                self.shot["look_end"] = list(self.shot["look"])
+        else:
+            pts = self.shot["points"]
+            ends = {0, len(pts) - 1}
+            joined = self.drag in ends and math.dist(pts[0], pts[-1]) < 1e-3   # замкнутый путь: концы вместе
+            for i in (ends if joined else {self.drag}):
+                pts[i][0], pts[i][self.axis] = f, c
+        self.changed.emit()
+
+    def mouseReleaseEvent(self, e):
+        if self.drag is not None:
+            self.drag = None
+            self.changed.emit()
+
+    def mouseDoubleClickEvent(self, e):
+        if not self.shot or self.fit is None or self._hit(e.position()) is not None:
+            return
+        pts = self.shot["points"]
+        f, c = self._from(e.position())
+
+        def dist(i):                                            # до середины отрезка
+            m = [(a + b) / 2 for a, b in zip(pts[i], pts[i + 1])]
+            return math.hypot(m[0] - f, m[self.axis] - c)
+        i = min(range(len(pts) - 1), key=dist)
+        new = [(a + b) / 2 for a, b in zip(pts[i], pts[i + 1])]
+        new[0], new[self.axis] = f, c
+        pts.insert(i + 1, new)
+        self.changed.emit()
+
+
+class SpeedView(QWidget):
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.shot, self.mark, self.drag = None, None, None
+        self.setMinimumSize(200, 90)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def set_shot(self, shot):
+        self.shot, self.drag = shot, None
+        self.update()
+
+    def _box(self):
+        return QRectF(12, 28, self.width() - 24, self.height() - 40)
+
+    def _to(self, t, v):
+        r = self._box()
+        return QPointF(r.left() + t * r.width(), r.bottom() - v / 2 * r.height())
+
+    def _from(self, pos):
+        r = self._box()
+        return (min(max((pos.x() - r.left()) / r.width(), 0), 1), min(max((r.bottom() - pos.y()) / r.height() * 2, 0), 2))
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        C = theme.C
+        back = QColor(C["text"])
+        back.setAlpha(14)
+        p.setPen(Qt.NoPen)
+        p.setBrush(back)
+        p.drawRoundedRect(QRectF(self.rect()), 12, 12)
+        p.setPen(QColor(C["muted"]))
+        p.drawText(12, 20, tr("Скорость камеры по времени (пунктир — пройденный путь)"))
+        if not self.shot:
+            return
+        r, speed = self._box(), self.shot["speed"]
+        p.setPen(QPen(QColor(C["muted"]), 1, Qt.DotLine))
+        p.drawLine(self._to(0, 1), self._to(1, 1))
+        table = cinecam.progress_table(speed, 200)
+        done = QPainterPath(QPointF(r.left(), r.bottom()))
+        for i in range(1, 101):
+            done.lineTo(r.left() + r.width() * i / 100, r.bottom() - r.height() * cinecam.progress(table, i / 100))
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor(C["muted"]), 1.5, Qt.DashLine))
+        p.drawPath(done)
+        line = QPainterPath(self._to(0, speed[0][1]))
+        for t, v in speed:
+            line.lineTo(self._to(t, v))
+        line.lineTo(self._to(1, speed[-1][1]))
+        p.setPen(QPen(QColor(C["accent"]), 2.5))
+        p.drawPath(line)
+        p.setBrush(QColor("#ffffff"))
+        for t, v in speed:
+            p.drawEllipse(self._to(t, v), 5.5, 5.5)
+        if self.mark is not None:
+            p.setPen(QPen(QColor("#f2b01e"), 2))
+            x = r.left() + r.width() * self.mark
+            p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+
+    def _hit(self, pos):
+        for i, (t, v) in enumerate(self.shot["speed"]):
+            if (self._to(t, v) - pos).manhattanLength() < 16:
+                return i
+        return None
+
+    def mousePressEvent(self, e):
+        if not self.shot:
+            return
+        hit = self._hit(e.position())
+        if e.button() == Qt.RightButton:
+            if hit not in (None, 0, len(self.shot["speed"]) - 1):
+                del self.shot["speed"][hit]
+                self.changed.emit()
+        else:
+            self.drag = hit
+
+    def mouseMoveEvent(self, e):
+        if self.drag is None or not self.shot:
+            return
+        pts, i = self.shot["speed"], self.drag
+        t, v = self._from(e.position())
+        if i == 0:
+            t = 0.0
+        elif i == len(pts) - 1:
+            t = 1.0
+        else:
+            t = min(max(t, pts[i - 1][0] + 0.01), pts[i + 1][0] - 0.01)
+        pts[i] = [t, v]
+        self.changed.emit()
+
+    def mouseReleaseEvent(self, e):
+        self.drag = None
+
+    def mouseDoubleClickEvent(self, e):
+        if self.shot and self._hit(e.position()) is None:
+            t, v = self._from(e.position())
+            self.shot["speed"].append([t, v])
+            self.shot["speed"].sort()
+            self.changed.emit()
+
+
+def _spin(lo, hi, step, suffix="", decimals=1):
+    s = QDoubleSpinBox()
+    s.setRange(lo, hi)
+    s.setSingleStep(step)
+    s.setDecimals(decimals)
+    s.setSuffix(suffix)
+    s.setKeyboardTracking(False)
+    return s
+
+
+class CineCamPage(QWidget):
+    def __init__(self, cfg: Config):
+        super().__init__()
+        self.cfg = cfg
+        self.doc = cinecam.load()
+        self.index, self.loading, self.clock, self.dcs = 0, False, None, None
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(20, 18, 20, 16)
+        root.setSpacing(12)
+
+        # слева список пролётов
+        left = QVBoxLayout()
+        left.addWidget(label("Кинокамера", "title"))
+        self.list = QListWidget()
+        self.list.setFixedWidth(170)
+        self.list.setWordWrap(True)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.currentRowChanged.connect(self.select)
+        left.addWidget(self.list, 1)
+        for text, fn in (("Копия", self.duplicate), ("Удалить пролёт", self.delete_shot), ("Вернуть пресеты", self.reset)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            left.addWidget(b)
+        root.addLayout(left)
+
+        # в центре редакторы
+        mid = QVBoxLayout()
+        self.top = PathView(2, "Вид сверху")
+        self.side = PathView(1, "Вид сбоку")
+        self.speed = SpeedView()
+        for w, stretch in ((self.top, 4), (self.side, 3), (self.speed, 3)):
+            mid.addWidget(w, stretch)
+            w.changed.connect(self.edited)
+        mid.addWidget(label("Тяните точки. Двойной щелчок — добавить, правый — убрать. Ромб — куда смотрит камера.", "muted", True))
+        root.addLayout(mid, 1)
+
+        # справа настройки и управление
+        panel = QWidget()
+        panel.setFixedWidth(232)
+        right = QVBoxLayout(panel)
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(7)
+        grid = QGridLayout()
+        grid.setVerticalSpacing(6)
+        self.name = QLineEdit()
+        self.name.editingFinished.connect(self.apply_fields)
+        self.frame = QComboBox()
+        for text in ("Летит с самолётом", "Повторяет крен и тангаж", "Камера стоит, самолёт летит мимо"):
+            self.frame.addItem(text)
+        self.aim = QComboBox()
+        for text in ("Смотрит на самолёт", "Смотрит по ходу движения"):
+            self.aim.addItem(text)
+        self.duration = _spin(1, 120, 1, " s")
+        self.roll_a, self.roll_b = _spin(-180, 180, 5, "°", 0), _spin(-180, 180, 5, "°", 0)
+        self.plane_size = _spin(0.2, 5, 0.1, " ×", 2)
+        self.sync = _spin(-1, 3, 0.25, "", 2)
+        self.loop = QCheckBox("По кругу")
+        right.addWidget(self.name)
+        right.addWidget(self.frame)
+        right.addWidget(self.aim)
+        for row, (text, w) in enumerate((("Длительность", self.duration), ("Крен в начале", self.roll_a), ("Крен в конце", self.roll_b),
+                                          ("Размер самолёта", self.plane_size), ("Синхронизация", self.sync))):
+            grid.addWidget(label(text, "muted"), row, 0)
+            grid.addWidget(w, row, 1)
+        right.addLayout(grid)
+        right.addWidget(self.loop)
+        for w in (self.duration, self.roll_a, self.roll_b, self.plane_size, self.sync):
+            w.valueChanged.connect(self.apply_fields)
+        for w in (self.frame, self.aim):
+            w.currentIndexChanged.connect(self.apply_fields)
+        self.loop.toggled.connect(self.apply_fields)
+
+        play = QHBoxLayout()
+        play.setSpacing(5)
+        self.preview = QPushButton("Превью")
+        self.preview.clicked.connect(self.toggle_preview)
+        self.fly = QPushButton("▶ В DCS")
+        self.fly.setObjectName("primary")
+        self.fly.clicked.connect(self.play_dcs)
+        self.halt = QPushButton("■")
+        self.halt.setFixedWidth(34)
+        self.halt.setStyleSheet("padding-left: 0; padding-right: 0;")
+        self.fly.setStyleSheet("padding-left: 6px; padding-right: 6px;")
+        self.preview.setStyleSheet("padding-left: 10px; padding-right: 10px;")
+        self.halt.clicked.connect(self.stop_dcs)
+        play.addWidget(self.preview)
+        play.addWidget(self.fly, 1)
+        play.addWidget(self.halt)
+        right.addLayout(play)
+        right.addStretch()
+        self.status = label("", "muted", True)
+        right.addWidget(self.status)
+        right.addWidget(label("Свободная камера включается при пуске (если нет — F11). Ctrl+Shift+P — пуск и стоп, N / M — следующий и предыдущий, U / J — быстрее и медленнее.", "muted", True))
+        inst = QHBoxLayout()
+        self.install_b = QPushButton("Установить")
+        self.install_b.clicked.connect(self.install)
+        self.remove_b = QPushButton("Удалить с ПК")
+        self.remove_b.clicked.connect(self.remove)
+        inst.addWidget(self.install_b)
+        inst.addWidget(self.remove_b)
+        right.addLayout(inst)
+        root.addWidget(panel)
+
+        self.anim = QTimer(self)
+        self.anim.timeout.connect(self.tick)
+        self.save_later = QTimer(self)
+        self.save_later.setSingleShot(True)
+        self.save_later.setInterval(350)
+        self.save_later.timeout.connect(self.store)
+        self.poll = QTimer(self)
+        self.poll.setInterval(500)
+        self.poll.timeout.connect(self.check)
+        self.refill(0)
+
+    # ---- список
+    def refill(self, row):
+        self.list.blockSignals(True)
+        self.list.clear()
+        for shot in self.doc["shots"]:
+            self.list.addItem(tr(shot["name"]))
+        self.list.blockSignals(False)
+        row = min(max(row, 0), len(self.doc["shots"]) - 1)
+        self.list.setCurrentRow(row)
+        self.select(row)
+
+    @property
+    def shot(self):
+        return self.doc["shots"][self.index]
+
+    def select(self, row):
+        if row < 0:
+            return
+        self.stop_preview()
+        self.index, self.loading = row, True
+        s = self.shot
+        self.name.setText(tr(s["name"]))
+        self.frame.setCurrentIndex(cinecam.FRAMES.index(s["frame"]))
+        self.aim.setCurrentIndex(cinecam.AIMS.index(s["aim"]))
+        self.duration.setValue(s["duration"])
+        self.roll_a.setValue(s["roll"][0])
+        self.roll_b.setValue(s["roll"][1])
+        self.plane_size.setValue(self.doc["scale"])
+        self.sync.setValue(self.doc["sync"])
+        self.loop.setChecked(s["loop"])
+        for w in (self.top, self.side, self.speed):
+            w.set_shot(s)
+        self.loading = False
+
+    def apply_fields(self, *_):
+        if self.loading:
+            return
+        s = self.shot
+        name = self.name.text().strip()
+        if name and name != tr(s["name"]):
+            s["name"] = name
+            self.list.item(self.index).setText(name)
+        s["frame"] = cinecam.FRAMES[self.frame.currentIndex()]
+        s["aim"] = cinecam.AIMS[self.aim.currentIndex()]
+        s["duration"] = self.duration.value()
+        s["roll"] = [self.roll_a.value(), self.roll_b.value()]
+        s["loop"] = self.loop.isChecked()
+        self.doc["scale"], self.doc["sync"] = self.plane_size.value(), self.sync.value()
+        self.edited()
+
+    def edited(self):
+        self.stop_preview()
+        for w in (self.top, self.side, self.speed):
+            w.update()
+        self.save_later.start()
+
+    def store(self):
+        """Сохраняет пресеты и, если мод стоит, сразу отдаёт их в DCS."""
+        self.save_later.stop()
+        try:
+            cinecam.save(self.doc)
+            if self.cfg.user and cinecam.installed(self.cfg.user):
+                cinecam.export_shots(self.cfg.user, self.doc)
+        except OSError as e:
+            self.status.setText(str(e))
+
+    def duplicate(self):
+        new = copy.deepcopy(self.shot)
+        new["name"] = tr(new["name"]) + " 2"
+        self.doc["shots"].insert(self.index + 1, new)
+        self.refill(self.index + 1)
+        self.store()
+
+    def delete_shot(self):
+        if len(self.doc["shots"]) > 1 and ask(self, "Удалить этот пролёт?"):
+            del self.doc["shots"][self.index]
+            self.refill(self.index)
+            self.store()
+
+    def reset(self):
+        if ask(self, "Вернуть стандартные пресеты? Ваши изменения и копии пропадут."):
+            self.doc = cinecam.defaults()
+            self.refill(0)
+            self.store()
+
+    # ---- превью в лаунчере
+    def toggle_preview(self):
+        if self.anim.isActive():
+            self.stop_preview()
+            return
+        self.frames = cinecam.compile_shot(self.shot, 1.0)
+        self.clock = 0.0
+        self.preview.setText("Стоп")
+        self.anim.start(33)
+
+    def stop_preview(self):
+        if self.anim.isActive():
+            self.anim.stop()
+            self.preview.setText("Превью")
+        self.show_at(None)
+
+    def tick(self):
+        self.clock += 0.033
+        if self.clock > self.shot["duration"]:
+            if not self.shot["loop"]:
+                self.stop_preview()
+                return
+            self.clock = 0.0
+        self.show_at(self.clock / self.shot["duration"], self.frames)
+
+    def show_at(self, part, frames=None):
+        row = None
+        if part is not None and frames:
+            row = frames[min(int(part * (len(frames) - 1)), len(frames) - 1)]
+        for w in (self.top, self.side):
+            w.mark = row
+            w.update()
+        self.speed.mark = part
+        self.speed.update()
+
+    # ---- DCS
+    def _ready(self):
+        user = self.cfg.user
+        if not user or not cinecam.installed(user):
+            warn(self, "Сначала установите мод.")
+            return None
+        return user
+
+    def play_dcs(self):
+        user = self._ready()
+        if user:
+            self.store()
+            cinecam.command(user, "play", self.index + 1)
+            if not cinecam.status(user):
+                info(self, "DCS сейчас не в миссии. Зайдите в кабину и нажмите ещё раз или Ctrl+Shift+P.")
+
+    def stop_dcs(self):
+        user = self.cfg.user
+        if user and cinecam.installed(user):
+            cinecam.command(user, "stop")
+
+    def check(self):
+        user = self.cfg.user
+        have = bool(user) and cinecam.installed(user)
+        st = cinecam.status(user) if have else None
+        if not user:
+            text = tr("Укажите папку Saved Games\\DCS в Настройках.")
+        elif not have:
+            text = tr("Не установлен")
+        else:
+            text = tr("Установлен: v{v}").format(v=cinecam.version(user)) + "\n"
+            if not st:
+                text += tr("DCS не в миссии")
+            else:
+                text += tr("DCS: идёт пролёт" if st["playing"] else "DCS: в миссии, готово") + f"  ×{st['rate']:.2f}"
+        self.status.setText(text)
+        self.install_b.setText("Переустановить" if have else "Установить")
+        self.remove_b.setEnabled(have)
+        if not self.anim.isActive():
+            if st and st["playing"] and st["index"] == self.index + 1:
+                self.show_at(st["progress"], cinecam.compile_shot(self.shot, 1.0))
+            elif self.speed.mark is not None:
+                self.show_at(None)
+
+    def install(self):
+        user = self.cfg.user
+        if not user:
+            warn(self, "Укажите папку Saved Games\\DCS в Настройках.")
+            return
+        text = tr("Будут записаны: {a} и {b} в {path}, плюс одна строка в Scripts\\Export.lua (копия файла сохраняется). Продолжить?").format(
+            a=cinecam.SCRIPT, b=cinecam.HOOK, path=user)
+        if not ask(self, text):
+            return
+        try:
+            cinecam.install(user, self.doc, backup_dir("settings") / "mymods")
+        except (cinecam.mymods.ModsError, OSError) as e:
+            warn(self, str(e))
+            return
+        info(self, "Мод установлен.")
+        self.check()
+
+    def remove(self):
+        if not ask(self, "Удалить мод с компьютера?"):
+            return
+        try:
+            cinecam.remove(self.cfg.user, backup_dir("settings") / "mymods")
+        except (cinecam.mymods.ModsError, OSError) as e:
+            warn(self, str(e))
+        self.check()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.check()
+        self.poll.start()
+
+    def hideEvent(self, e):
+        self.poll.stop()
+        self.stop_preview()
+        if self.save_later.isActive():
+            self.store()
+        super().hideEvent(e)

@@ -50,8 +50,8 @@ PAGES = {
 
 
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
-IC_HIGH = ("#ff8a65", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
-IC_LOW = ("#7bd88f", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
+IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
+IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
 IC = {"f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH}
 
 
@@ -116,7 +116,8 @@ class MyModPage(QWidget):
                 b.setCheckable(True)
                 b.setCursor(Qt.PointingHandCursor)
                 b.setIcon(QIcon(pm.scaled(192, 128, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
-                b.setIconSize(QSize(96, 56))
+                b.setIconSize(QSize(72, 44))
+                b.setStyleSheet("padding: 5px 3px;")          # иначе пять миниатюр распирают окно
                 b.clicked.connect(lambda _=False, i=i: self.pick(shots, i))
                 self.thumbs.append(b)
                 strip.addWidget(b)
@@ -134,14 +135,15 @@ class MyModPage(QWidget):
         head.setStyleSheet("font-size: 24px;")
         v.addWidget(head)
         v.addWidget(label(sub, "muted", True))
-        colour, text = IC[key]
-        ic = label(text, "", True)
-        ic.setStyleSheet(f"color:{colour}; font-weight:600;")
+        kind, text = IC[key]
+        ic = label(text, kind, True)
         v.addWidget(ic)
         sa, lay = scroll_list()
         sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         for text in features:
-            lay.insertWidget(lay.count() - 1, label("• " + tr(text), wrap=True))
+            line = label("• " + tr(text), wrap=True)
+            line.setMinimumWidth(1)                         # иначе текст уезжает под полосу прокрутки
+            lay.insertWidget(lay.count() - 1, line)
         v.addWidget(sa, 1)
         self.status = label("", "muted", True)
         v.addWidget(self.status)

@@ -6,7 +6,7 @@ from .core.collect import scrub
 from .ui_common import *  # noqa: F403
 
 SYMPTOMS = ((None, "Всё"), ("fps", "Низкий FPS и фризы"), ("game", "Вылеты и запуск"), ("vr", "Проблемы с VR"))
-COLORS = {"bad": "#e5534b", "warn": "warn", "info": "idle", "ok": "ok"}
+COLORS = {"bad": "bad", "warn": "warn", "info": "idle", "ok": "ok"}
 
 
 def _detail(f: troubleshoot.Finding) -> str:

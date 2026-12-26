@@ -8,6 +8,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import storage
 from .config import Config, data_dir
 
 TARGETS = {"user": "Mods (Saved Games)", "game": "CoreMods (папка игры)"}
@@ -54,8 +55,9 @@ class ModManager:
 
     # ---------- пути ----------
     def source(self, target: str) -> Path | None:
-        v = self.cfg.src_user if target == "user" else self.cfg.src_game
-        return Path(v) if v else None
+        if target == "user":
+            return self.cfg.storage / "Mods" if self.cfg.storage else None
+        return Path(self.cfg.src_game) if self.cfg.src_game else None
 
     def lib(self, target: str) -> Path:
         d = self.source(target)
@@ -64,12 +66,55 @@ class ModManager:
         d.mkdir(parents=True, exist_ok=True)
         return d
 
+    def _old_root(self) -> Path | None:
+        """Папка модов из прежних версий, когда она же стала корнем хранилища (lib — это её Mods)."""
+        src = Path(self.cfg.src_user) if self.cfg.src_user else None
+        if src and self.cfg.storage and os.path.normcase(str(src)) == os.path.normcase(str(self.cfg.storage)) and src.is_dir():
+            return src
+        return None
+
+    def folder(self, target: str, name: str) -> Path:
+        """Где в библиотеке лежит этот мод."""
+        p = self.lib(target) / name
+        old = self._old_root() if target == "user" and not p.is_dir() else None
+        return old / name if old and (old / name).is_dir() else p
+
     @staticmethod
     def dest_rel(target: str, rel: str) -> str:
         """Если мод лежит «как внутри Mods/CoreMods» (aircraft/..., tech/...), добавляем префикс."""
         if rel.split("/")[0].lower() in MOD_SUBDIRS:
             return f"{PREFIX[target]}/{rel}"
         return rel
+
+    def mod_rel(self, target: str, name: str, rel: str) -> str:
+        """Куда в папке игры ляжет файл мода."""
+        if target == "user" and ("/" in name or (self.folder(target, name) / "entry.lua").is_file()):
+            return f"Mods/{name}/{rel}"
+        return self.dest_rel(target, rel)                    # CoreMods и прежняя раскладка «как в Saved Games»
+
+    def names(self, target: str) -> list[str]:
+        """Моды в хранилище: в Mods — «категория/мод», для CoreMods — папки верхнего уровня."""
+        def dirs(p: Path):
+            return sorted((d for d in p.iterdir() if d.is_dir() and not d.name.endswith(".__part")),
+                          key=lambda d: d.name.lower())
+        if target != "user":
+            return [d.name for d in dirs(self.lib(target))]
+        out = []
+        for cat in dirs(self.lib(target)):
+            if (cat / "entry.lua").is_file():
+                out.append(cat.name)
+            elif cat.name.lower() in MOD_SUBDIRS:
+                out += [f"{cat.name}/{d.name}" for d in dirs(cat)]
+            elif cat.name.lower() != "user" and any(cat.iterdir()):
+                out.append(cat.name)                        # мод прежней раскладки: включается как раньше
+        old = self._old_root()
+        if old:
+            for d in dirs(old):
+                if d.name.lower() in MOD_SUBDIRS | {"mods", "liveries", "user"} or d.name in out:
+                    continue
+                if any(k.is_dir() and k.name.lower() in MOD_SUBDIRS | KNOWN_ROOTS for k in d.iterdir()):
+                    out.append(d.name)
+        return out
 
     def root(self, target: str) -> Path | None:
         r = self.cfg.user if target == "user" else self.cfg.game
@@ -82,22 +127,25 @@ class ModManager:
     # ---------- список ----------
     def list_mods(self, target: str) -> list[ModInfo]:
         enabled = set(self.state[target]["enabled"])
-        out = []
-        for d in sorted(self.lib(target).iterdir(), key=lambda p: p.name.lower()):
-            if not d.is_dir():
-                continue
+        lib, out = self.lib(target), []
+        names = self.names(target)
+        for name in names:
+            d = self.folder(target, name)
             files = self._files(d)
             size = sum((d / f).stat().st_size for f in files)
-            out.append(ModInfo(d.name, len(files), size, d.name in enabled))
+            out.append(ModInfo(name, len(files), size, name in enabled))
+        for name in sorted(enabled - set(names)):           # включён, а в хранилище уже нет: дать выключить
+            count = sum(any(e["mod"] == name for e in v["stack"]) for v in self.state[target]["files"].values())
+            out.append(ModInfo(name, count, 0, True))
         return out
 
     def conflicts(self, target: str, name: str) -> list[tuple[str, str]]:
         """Файлы мода, которые уже занял другой включённый мод: [(файл, мод-владелец)]."""
-        src = self.lib(target) / name
+        src = self.folder(target, name)
         reg = self.state[target]["files"]
         res = []
         for rel in self._files(src):
-            rel = self.dest_rel(target, rel)
+            rel = self.mod_rel(target, name, rel)
             e = reg.get(rel.lower())
             if e and e["stack"]:
                 res.append((rel, e["stack"][-1]["mod"]))
@@ -111,13 +159,13 @@ class ModManager:
         st = self.state[target]
         if name in st["enabled"]:
             return 0
-        src = self.lib(target) / name
+        src = self.folder(target, name)
         if not src.is_dir():
             raise ModError("Мод не найден в библиотеке")
         done: list[tuple[str, dict]] = []
         try:
             for srel in self._files(src):
-                rel = self.dest_rel(target, srel)
+                rel = self.mod_rel(target, name, srel)
                 dest = root / rel
                 backup = None
                 if dest.is_file():
@@ -208,7 +256,9 @@ class ModManager:
     def import_mod(self, target: str, source: Path) -> str:
         lib = self.lib(target)
         name = source.stem if source.is_file() else source.name
-        dest = lib / name
+        # для Mods сначала распаковываем во временную папку, потом раскладываем по структуре Saved Games
+        stage = self.cfg.storage / ".import" if target == "user" else lib
+        dest = stage / name
         if dest.exists():
             raise ModError(f"Мод «{name}» уже есть в библиотеке")
         try:
@@ -218,10 +268,25 @@ class ModManager:
                 self._extract(source, dest)
             else:
                 raise ModError("Нужна папка или .zip архив")
-            self._unwrap(dest)
+            if target == "user":
+                # обёртку не переименовываем: имя папки мода берётся из архива, а не из имени zip
+                kids = list(dest.iterdir())
+                wrapped = (len(kids) == 1 and kids[0].is_dir()
+                           and kids[0].name.lower() not in KNOWN_ROOTS | MOD_SUBDIRS)
+                mod = kids[0] if wrapped else dest
+                user = self.root("user")
+                storage.place(mod, self.cfg.storage, user / "Mods" if user else None, loose_ok=True)
+                name = mod.name
+            else:
+                self._unwrap(dest)
+        except storage.StorageError as e:
+            raise ModError(str(e)) from None
         except Exception:
             shutil.rmtree(dest, ignore_errors=True)
             raise
+        finally:
+            if target == "user":
+                shutil.rmtree(stage, ignore_errors=True)
         return name
 
     @staticmethod
@@ -265,39 +330,23 @@ class ModManager:
         return found, whole
 
     def stow(self, folder: Path) -> str:
-        """Переносит мод из Saved Games\\Mods в папку хранения; из библиотеки его можно включить обратно."""
+        """Переносит мод из Saved Games\\Mods в хранилище с той же структурой."""
         root = self.root("user")
         if root is None:
             raise ModError(f"Не задана папка «{TARGETS['user']}» (см. Настройки)")
-        if self.source("user") is None:
-            self.cfg.src_user = str(root.parent / "Aptimizer_Mods_Storage")
-            self.cfg.save()
         mods, lib = root / "Mods", self.lib("user")
         if lib.resolve() == mods.resolve() or mods.resolve() in lib.resolve().parents:
             raise ModError("Папка хранения не должна находиться внутри Mods.")
         rel = folder.relative_to(mods)
-        dest = lib / folder.name
-        if dest.exists():
+        if (lib / rel).exists():
             raise ModError(f"Мод «{folder.name}» уже есть в папке хранения")
-        inner = rel if len(rel.parts) > 1 and rel.parts[0].lower() in MOD_SUBDIRS else Path("Mods") / rel
-        target = dest / inner
         try:
-            target.parent.mkdir(parents=True)
-            if folder.drive.lower() == target.drive.lower():
-                folder.rename(target)                       # мгновенно и целиком
-            else:
-                shutil.copytree(folder, target)
-        except OSError as e:
-            shutil.rmtree(dest, ignore_errors=True)
+            storage.transfer(folder, lib / rel, move=True)
+        except (storage.StorageError, OSError) as e:
             raise ModError(f"Не удалось переместить мод: {e}") from None
-        if folder.exists():                                 # другой диск: копия готова, убираем оригинал
-            try:
-                shutil.rmtree(folder)
-            except OSError as e:
-                raise ModError(f"Копия сохранена в папке хранения, но оригинал удалён не полностью: {e}") from None
-        return folder.name
+        return rel.as_posix()
 
     def delete_mod(self, target: str, name: str) -> None:
         if name in self.state[target]["enabled"]:
             raise ModError("Сначала выключите мод")
-        shutil.rmtree(self.lib(target) / name, ignore_errors=True)
+        shutil.rmtree(self.folder(target, name), ignore_errors=True)

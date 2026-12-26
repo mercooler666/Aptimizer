@@ -61,12 +61,16 @@ class Config:
     user_dir: str = ""
     game_dir: str = ""
     library_dir: str = ""
+    storage_dir: str = ""   # хранилище модов и ливрей, внутри как Saved Games\\DCS
     kill_list: list = field(default_factory=list)   # процессы, закрываемые в игровом режиме
     auto_priority: bool = True                      # ставить DCS высокий приоритет автоматически
     src_user: str = ""      # откуда копировать моды для Mods (Saved Games)
     src_game: str = ""      # откуда копировать моды для CoreMods (папка игры)
     lang: str = "en"
     theme: str = "dark"     # dark — тактильная, light — монохромная
+    auto_update: bool = True   # ставить новые версии при запуске
+    update_tried: str = ""      # версию, которую уже пробовали ставить сами, не пробуем снова (без зацикливания)
+    menu_hidden: bool = False  # боковое меню скрыто
     lang_v: int = 0         # 1 — язык по умолчанию уже переведён на английский
     ai_provider: str = "gemini"
     ai_model_gemini: str = ""
@@ -85,10 +89,10 @@ class Config:
         if f.is_file():
             try:
                 raw = json.loads(f.read_text("utf-8"))
-                cfg._extra = {k: v for k, v in raw.items() if k not in asdict(cfg)}
                 for k, default in asdict(cfg).items():
                     if k in raw and isinstance(raw[k], type(default)):
                         setattr(cfg, k, raw[k])
+                cfg._extra = {k: v for k, v in raw.items() if k not in asdict(cfg)}
             except (OSError, ValueError):
                 pass
         if cfg.lang_v < 1 or cfg.lang not in ("en", "ru", "uk"):
@@ -106,6 +110,16 @@ class Config:
         for attr, sub in (("src_user", "user"), ("src_game", "game")):
             if not getattr(cfg, attr) and (Path(cfg.library_dir) / sub).is_dir():
                 setattr(cfg, attr, str(Path(cfg.library_dir) / sub))
+        # хранилище: прежняя папка «Mods\\user» указывает на корень, где лежат Mods и Liveries
+        if not cfg.storage_dir:
+            src = Path(cfg.src_user) if cfg.src_user else None
+            if src and src.is_dir():
+                if src.name.lower() == "user" and src.parent.name.lower() == "mods":
+                    cfg.storage_dir = str(src.parent.parent)
+                else:
+                    cfg.storage_dir = str(src.parent if src.name.lower() == "mods" else src)
+            elif cfg.user_dir:
+                cfg.storage_dir = str(Path(cfg.user_dir).parent / "Aptimizer_Mods_Storage")
         return cfg
 
     def save(self) -> None:
@@ -119,6 +133,10 @@ class Config:
     @property
     def game(self) -> Path | None:
         return Path(self.game_dir) if self.game_dir else None
+
+    @property
+    def storage(self) -> Path | None:
+        return Path(self.storage_dir) if self.storage_dir else None
 
     @property
     def library(self) -> Path:

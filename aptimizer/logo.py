@@ -1,10 +1,10 @@
-"""Значок приложения (F-15) и флаги переключателя языка."""
+"""Значок приложения (F-22), знак в боковом меню и флаги переключателя языка."""
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRectF
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
@@ -13,6 +13,22 @@ def icon() -> QIcon:
     ic = QIcon(str(ASSETS / "icon_small.png"))     # мелкие размеры: упрощённый знак
     ic.addFile(str(ASSETS / "icon.png"))
     return ic
+
+
+def anarchy(size: int, ratio: float, color: str) -> QPixmap:
+    """«А» в круге: перекладина и ноги буквы выходят за кольцо."""
+    pm = QPixmap(int(size * ratio), int(size * ratio))
+    pm.setDevicePixelRatio(ratio)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.scale(size / 100, size / 100)
+    p.setPen(QPen(QColor(color), 8.5, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
+    p.drawEllipse(QPointF(50, 52), 38, 38)
+    p.drawPolyline([QPointF(22, 93), QPointF(52, 6), QPointF(76, 93)])
+    p.drawLine(QPointF(9, 65), QPointF(92, 57))
+    p.end()
+    return pm
 
 
 def flag(country: str) -> QIcon:

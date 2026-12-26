@@ -1,14 +1,13 @@
 """Вкладка «Моды»: что установлено (с размерами) и библиотека с включением/выключением."""
 from __future__ import annotations
 
-from .core import installed
+from .core import bulk, installed, storage
 from .core.cleaner import human
 from .core.modmanager import TARGETS, ModError, ModManager
 from .ui_common import *  # noqa: F403
 
-GITHUB_URL = "https://github.com/mercooler666"
-FORUM_FILES_URL = "https://files.digitalcombatsimulator.com/en/files/myfiles/"
 # мои моды по имени папки: пометка о проверке целостности (IC)
+APACHE_FOLDERS = {"iphone_duo_fold_dcs", "f15c_apache_iphone", "f15clights", "c130jlights", "sonicboom3d"}
 IC_MARKS = {"iPhone_Duo_Fold_DCS": "IC: низкий риск", "F15CLights": "IC: может не пройти", "C130JLights": "IC: может не пройти"}
 
 
@@ -49,7 +48,13 @@ class InstalledView(QWidget):
         pick.addSpacing(14)
         pick.addWidget(self.all)
         pick.addStretch()
+        self.move_btn = QPushButton()
+        self.move_btn.clicked.connect(self.move_picked)
+        self.del_btn = QPushButton()
+        self.del_btn.clicked.connect(self.delete_picked)
         pick.addWidget(self.off_btn)
+        pick.addWidget(self.move_btn)
+        pick.addWidget(self.del_btn)
         v.addLayout(pick)
         self.sa, self.lay = scroll_list()
         v.addWidget(self.sa, 1)
@@ -72,8 +77,57 @@ class InstalledView(QWidget):
         n = sum(m.key in self.picked for m in self.pickable)
         self.all.setChecked(bool(n) and n == len(self.pickable))
         self.all.setEnabled(bool(self.pickable))
-        self.off_btn.setText(f"Выключить выбранные ({n})")
+        self.off_btn.setText(f"{tr('Выключить')} ({n})")
         self.off_btn.setEnabled(n > 0)
+        own = len(self._own())
+        self.move_btn.setText(f"{tr('Переместить')} ({own})")
+        self.move_btn.setEnabled(own > 0)
+        self.del_btn.setText(f"{tr('Удалить')} ({own})")
+        self.del_btn.setEnabled(own > 0)
+
+    def _own(self) -> list:
+        """Отмеченные моды из Saved Games: только их можно удалять и переносить."""
+        return [m for m in self.pickable if m.key in self.picked and m.location == "saved"
+                and m.path.name.lower() not in APACHE_FOLDERS]     # мои моды удаляются в Apache mods: с Export.lua
+
+    def _free(self) -> list:
+        """То же без модов, в чьих папках лежат файлы из библиотеки."""
+        if cleaner.dcs_running():
+            warn(self, "DCS запущен — закройте игру, чтобы не повредить файлы.")
+            return []
+        mm = ModManager(self.cfg)
+        mine = self._own()
+        busy = [m.name for m in mine if mm.owners(m.path)[0]]
+        if busy:
+            warn(self, tr("Сначала выключите эти моды во вкладке «Библиотека модов»:") + "\n" + ", ".join(busy))
+        return [m for m in mine if m.name not in busy]
+
+    def _finish(self, work, text: str):
+        def done(res, err):
+            self.setEnabled(True)
+            self.reload()
+            count, errors = res or (0, [])
+            lines = [f"{name}: {tr(t)}" for name, t in errors] + ([str(err)] if err else [])
+            warn(self, "\n".join(lines)) if lines else info(self, tr(text).format(n=count))
+        self.setEnabled(False)
+        run_async(work, done)
+
+    def delete_picked(self):
+        mods = self._free()
+        if mods and ask(self, tr("Переместить в Корзину моды ({n})?").format(n=len(mods)) + "\n" + ", ".join(m.name for m in mods)):
+            self._finish(lambda: bulk.recycle([(m.name, m.path) for m in mods]), "Удалено в Корзину: {n}")
+
+    def move_picked(self):
+        mods = self._free()
+        if not mods:
+            return
+        d = QFileDialog.getExistingDirectory(self, "Куда переместить выбранные моды", str(self.cfg.storage or Path.home()))
+        if not d:
+            return
+        dest, root = Path(os.path.normpath(d)), self.cfg.user / "Mods"
+        items = [(m.name, m.path, m.path.relative_to(root)) for m in mods]
+        if ask(self, tr("Переместить моды ({n}) в {path}?").format(n=len(mods), path=dest) + "\n" + ", ".join(m.name for m in mods)):
+            self._finish(lambda: bulk.move(items, dest, root), "Перемещено: {n}")
 
     def reload(self):
         self.picked = set()
@@ -256,7 +310,8 @@ class ModRow(QFrame):
         txt = QVBoxLayout()
         txt.setSpacing(0)
         txt.addWidget(_QLabel(mod.name))
-        mark = f" · {IC_MARKS[mod.name]}" if mod.name in IC_MARKS else ""
+        short = mod.name.rsplit("/", 1)[-1]
+        mark = f" · {IC_MARKS[short]}" if short in IC_MARKS else ""
         txt.addWidget(label(f"{mod.files} файлов · {human(mod.size)}{mark}", "desc"))
         h.addLayout(txt, 1)
         self.del_btn = QPushButton("✕")
@@ -287,8 +342,9 @@ class LibraryView(QWidget):
                           "muted", True))
         h = QHBoxLayout()
         self.seg = {}
-        for key, text in TARGETS.items():
+        for key, text in (("user", "Mods"), ("game", "CoreMods")):
             b = QPushButton(text)
+            b.setToolTip(TARGETS[key])
             b.clicked.connect(lambda _=False, k=key: self.set_target(k))
             self.seg[key] = b
         h.addWidget(seg_bar(self.seg.values()))
@@ -304,6 +360,10 @@ class LibraryView(QWidget):
         h.addWidget(src)
         h.addWidget(opn)
         v.addLayout(h)
+        self.tidy = QPushButton()
+        self.tidy.clicked.connect(self.organize)
+        self.tidy.hide()
+        v.addWidget(self.tidy)
         self.rows: list[ModRow] = []
         pick = QHBoxLayout()
         self.all = QCheckBox("Выбрать все")
@@ -317,6 +377,12 @@ class LibraryView(QWidget):
         pick.addStretch()
         pick.addWidget(self.on_btn)
         pick.addWidget(self.off_btn)
+        self.move_btn = QPushButton()
+        self.move_btn.clicked.connect(self.move_picked)
+        self.del_btn = QPushButton()
+        self.del_btn.clicked.connect(self.delete_picked)
+        pick.addWidget(self.move_btn)
+        pick.addWidget(self.del_btn)
         v.addLayout(pick)
         self.sa, self.lay = scroll_list()
         v.addWidget(self.sa, 1)
@@ -344,8 +410,44 @@ class LibraryView(QWidget):
         self.all.setEnabled(bool(self.rows))
         for button, enable, text in ((self.on_btn, True, "Включить"), (self.off_btn, False, "Выключить")):
             n = len(self._picked(enable))
-            button.setText(f"{text} выбранные ({n})")
+            button.setText(f"{tr(text)} ({n})")
             button.setEnabled(n > 0 and not self.busy)
+        off = len(self._picked(True))                    # отмеченные и выключенные
+        for button, text in ((self.move_btn, "Переместить"), (self.del_btn, "Удалить")):
+            button.setText(f"{tr(text)} ({off})")
+            button.setEnabled(off > 0 and not self.busy)
+
+    def _bulk(self, work, text: str):
+        self._busy(True)
+
+        def done(res, err):
+            self._busy(False)
+            count, errors = res or (0, [])
+            self.reload(tr(text).format(n=count))
+            lines = [f"{name}: {tr(t)}" for name, t in errors] + ([str(err)] if err else [])
+            if lines:
+                warn(self, "\n".join(lines))
+        run_async(work, done)
+
+    def delete_picked(self):
+        names = self._picked(True)                       # включённые моды не трогаем
+        if self.busy or not names:
+            return
+        if not ask(self, tr("Переместить в Корзину моды из библиотеки ({n})? Это может быть их единственная копия.").format(n=len(names))
+                   + "\n" + ", ".join(names)):
+            return
+        self._bulk(lambda: bulk.recycle([(n, self.mm.folder(self.target, n)) for n in names]), "Удалено в Корзину: {n}")
+
+    def move_picked(self):
+        names = self._picked(True)
+        if self.busy or not names:
+            return
+        d = QFileDialog.getExistingDirectory(self, "Куда переместить выбранные моды", str(self.cfg.storage or Path.home()))
+        if not d:
+            return
+        dest, lib = Path(os.path.normpath(d)), self.mm.lib(self.target)
+        if ask(self, tr("Переместить моды ({n}) в {path}?").format(n=len(names), path=dest) + "\n" + ", ".join(names)):
+            self._bulk(lambda: bulk.move([(n, self.mm.folder(self.target, n), Path(n)) for n in names], dest, lib), "Перемещено: {n}")
 
     def apply_picked(self, enable: bool):
         names = self._picked(enable)
@@ -358,7 +460,7 @@ class LibraryView(QWidget):
         if enable:
             seen, clash = set(), set()
             for name in names:
-                files = {mm.dest_rel(tgt, f).lower() for f in mm._files(mm.lib(tgt) / name)}
+                files = {mm.mod_rel(tgt, name, f).lower() for f in mm._files(mm.folder(tgt, name))}
                 clash |= files & seen
                 clash |= {rel.lower() for rel, _ in mm.conflicts(tgt, name)}
                 seen |= files
@@ -393,12 +495,18 @@ class LibraryView(QWidget):
 
     def ask_source(self) -> bool:
         name = TARGETS[self.target]
-        info(self, tr("Откуда копировать моды для {name}?\nВыберите папку, где лежат ваши моды (каждый мод — отдельная подпапка).").format(name=tr(name)))
+        info(self, tr("Где хранить моды для {name}?\nДля Mods выберите хранилище: внутри него та же структура, что в Saved Games\\DCS (Mods, Liveries).").format(name=tr(name)))
         cur = self.mm.source(self.target)
         d = QFileDialog.getExistingDirectory(self, tr("Источник модов для {name}").format(name=tr(name)), str(cur or Path.home()))
         if not d:
             return False
-        setattr(self.cfg, "src_user" if self.target == "user" else "src_game", os.path.normpath(d))
+        d = os.path.normpath(d)
+        if self.target != "user":
+            self.cfg.src_game = d
+        elif Path(d).name.lower() == "mods":
+            self.cfg.storage_dir = str(Path(d).parent)
+        else:
+            self.cfg.storage_dir = d
         self.cfg.save()
         self.mm = ModManager(self.cfg)
         return True
@@ -420,6 +528,9 @@ class LibraryView(QWidget):
         self.rows = []
         self._sync_pick()
         self.status.setText(keep_status)
+        old = self._legacy() if target == "user" else []
+        self.tidy.setVisible(bool(old))
+        self.tidy.setText(tr("Прежняя раскладка: модов {n}. Перенести в Mods\\aircraft, tech…").format(n=len(old)))
         if mm.source(target) is None:
             self.lay.insertWidget(0, label("Источник модов не выбран. Нажмите «Источник…».", "muted", True))
             return
@@ -435,8 +546,7 @@ class LibraryView(QWidget):
                 self.lay.insertWidget(0, label(f"Ошибка: {err}", "muted", True))
                 return
             if not mods:
-                self.lay.insertWidget(0, label("В источнике пока нет модов. Положите туда папки модов или нажмите «Добавить мод» (zip или папка). "
-                                               "Структура мода: Mods\\aircraft\\... или просто aircraft\\... — префикс Mods / CoreMods добавится сам.", "muted", True))
+                self.lay.insertWidget(0, label("Модов пока нет. Нажмите «Добавить мод» (zip или папка) — он ляжет в хранилище в нужную подпапку.", "muted", True))
             for m in mods:
                 self.rows.append(ModRow(m, self.toggle, self.delete, self._sync_pick))
                 self.lay.insertWidget(self.lay.count() - 1, self.rows[-1])
@@ -447,10 +557,36 @@ class LibraryView(QWidget):
                 else f"Папка «{TARGETS[target]}» не найдена — укажите в Настройках"))
         run_async(lambda: mm.list_mods(target), done)
 
+    def _legacy(self) -> list:
+        src = Path(self.cfg.src_user) if self.cfg.src_user else None
+        return storage.legacy_mods(src, self.cfg.storage, self.cfg.user)
+
+    def organize(self):
+        old = self._legacy()
+        if self.busy or not old:
+            return
+        src, dest = Path(self.cfg.src_user), self.cfg.storage
+        if not ask(self, tr("Перенести моды ({n}) из {src} в {dest}\\Mods\\<категория>?").format(n=len(old), src=src, dest=dest)
+                   + "\n" + ", ".join(d.name for d in old)):
+            return
+        sg = self.cfg.user / "Mods" if self.cfg.user else None
+        enabled = set(self.mm.state["user"]["enabled"])
+        self._busy(True)
+
+        def done(res, err):
+            self._busy(False)
+            count, problems = res or (0, [])
+            self.reload(tr("Перенесено: {n}").format(n=count))
+            lines = [f"{name}: {tr(text)}" for name, text in problems] + ([str(err)] if err else [])
+            if lines:
+                warn(self, "\n".join(lines))
+        run_async(lambda: storage.organize(src, dest, sg, enabled), done)
+
     def _busy(self, on):
         self.busy = on
         self.bar.setVisible(on)
         self.sa.setEnabled(not on)
+        self.tidy.setEnabled(not on)
         self._sync_pick()
 
     def toggle(self, name, on, sw):
@@ -520,43 +656,25 @@ class LibraryView(QWidget):
         run_async(work, done)
 
 
-class ModsPage(QWidget):
-    def __init__(self, cfg: Config):
+class _Page(QWidget):
+    def __init__(self, view: QWidget, title: str, hint: str):
         super().__init__()
+        self.view = view
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 24, 28, 24)
         v.setSpacing(12)
-        v.addLayout(page_header("Моды", "Всё, что установлено в Saved Games и в папке игры, и библиотека для включения и выключения модов."))
-        h = QHBoxLayout()
-        self.stack = QStackedWidget()
-        self.views = [InstalledView(cfg), LibraryView(cfg)]
-        self.tabs = []
-        for i, title in enumerate(("Установленные", "Библиотека модов")):
-            b = QPushButton(title)
-            b.clicked.connect(lambda _=False, i=i: self.show_view(i))
-            self.tabs.append(b)
-            self.stack.addWidget(self.views[i])
-        h.addWidget(seg_bar(self.tabs))
-        h.addStretch()
-        for text, url in (("Мой GitHub ↗", GITHUB_URL), ("Мои файлы на форуме DCS ↗", FORUM_FILES_URL)):
-            b = QPushButton(text)
-            b.clicked.connect(lambda _=False, u=url: self.open_link(u))
-            h.addWidget(b)
-        v.addLayout(h)
-        v.addWidget(self.stack, 1)
-        self.tabs[0].setChecked(True)
-
-    def open_link(self, url):
-        if url:
-            QDesktopServices.openUrl(QUrl(url))
-        else:
-            info(self, "Ссылка на эту страницу пока не задана.")
-
-    def show_view(self, i):
-        for k, b in enumerate(self.tabs):
-            b.setChecked(k == i)
-        self.stack.setCurrentIndex(i)
-        self.views[i].reload()
+        v.addLayout(page_header(title, hint))
+        v.addWidget(view, 1)
 
     def reload(self):
-        self.show_view(self.stack.currentIndex())
+        self.view.reload()
+
+
+class SavedModsPage(_Page):
+    def __init__(self, cfg: Config):
+        super().__init__(InstalledView(cfg), "Saved Games Mods", "Всё, что установлено. Отметьте несколько модов, чтобы выключить, переместить или удалить их разом.")
+
+
+class LibraryPage(_Page):
+    def __init__(self, cfg: Config):
+        super().__init__(LibraryView(cfg), "Библиотека модов", "Моды в хранилище. Отметьте несколько, чтобы включить, выключить, переместить или удалить.")

@@ -73,6 +73,12 @@ def recycle_dir(path: Path) -> tuple[int, int]:
         return 0, 1
     if not children:
         return 0, 0
+    failed = recycle_paths(children)
+    return max(before - dir_size(path), 0), failed
+
+
+def recycle_paths(children: list[str]) -> int:
+    """Переносит перечисленное в Корзину целиком. Возвращает число ошибок (0 или 1)."""
     buf = ctypes.create_unicode_buffer("\0".join(children) + "\0")   # список с двойным нулём в конце
     op = _SHFILEOPSTRUCT()
     op.wFunc = 3                                  # FO_DELETE
@@ -80,8 +86,7 @@ def recycle_dir(path: Path) -> tuple[int, int]:
     # ALLOWUNDO | NOCONFIRMATION | SILENT | NOERRORUI; WANTNUKEWARNING — спросить, если в Корзину не помещается
     op.fFlags = 0x40 | 0x10 | 0x4 | 0x400 | 0x4000
     code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
-    failed = 1 if code or op.fAnyOperationsAborted else 0
-    return max(before - dir_size(path), 0), failed
+    return 1 if code or op.fAnyOperationsAborted else 0
 
 
 def dcs_running() -> list[str]:

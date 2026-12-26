@@ -108,35 +108,41 @@ def run_async(fn, cb):
 
 
 class Switch(QAbstractButton):
-    """Тактильный переключатель: утопленная дорожка и выпуклая ручка."""
+    """Тактильный переключатель: утопленная дорожка и крупная выпуклая ручка."""
 
     def __init__(self):
         super().__init__()
         self.setCheckable(True)
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedSize(52, 28)
+        self.setFixedSize(56, 30)
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         if not self.isEnabled():
             p.setOpacity(0.45)
-        c, on = theme.C, self.isChecked()
-        track = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        g = QLinearGradient(0, 0, 0, track.height())
+        c, on, dark = theme.C, self.isChecked(), theme.NAME == "dark"
+        track = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        g = QLinearGradient(0, track.top(), 0, track.bottom())
         g.setColorAt(0, QColor(c["accent_lo" if on else "inset1"]))
         g.setColorAt(1, QColor(c["accent_hi" if on else "inset2"]))
-        p.setPen(QColor(c["edge_lo"]))
+        p.setPen(QColor(c["glow"] if self.hasFocus() or self.underMouse() else c["edge_lo"]))
         p.setBrush(g)
-        p.drawRoundedRect(track, 13.5, 13.5)
-        knob = QRectF(27 if on else 3, 3, 22, 22)
+        p.drawRoundedRect(track, 14, 14)
+        knob = QRectF(29 if on else 3, 3, 24, 24)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(0, 0, 0, 60))
-        p.drawEllipse(knob.translated(0, 1.5))
-        g = QLinearGradient(0, knob.top(), 0, knob.bottom())
-        g.setColorAt(0, QColor("#ffffff" if on or theme.NAME == "light" else "#85868c"))
-        g.setColorAt(1, QColor("#d9d7d4" if on or theme.NAME == "light" else "#4a4b50"))
-        p.setPen(QColor(c["edge_lo"]))
+        p.setBrush(QColor(0, 8, 30, 35))
+        for grow in (0, 1):
+            p.drawEllipse(knob.adjusted(-grow, -grow + 2, grow, grow + 2))
+        # включён: ручка контрастна залитой дорожке (белая на чёрной и наоборот)
+        if on:
+            top = bottom = c["on_accent"]
+        else:
+            top, bottom = ("#8b8b93", "#55555c") if dark else ("#ffffff", "#dcdce0")
+        g = QLinearGradient(knob.topLeft(), knob.bottomRight())
+        g.setColorAt(0, QColor(top))
+        g.setColorAt(1, QColor(bottom))
+        p.setPen(QColor(c["edge_lo" if not dark else "edge_hi"]))
         p.setBrush(g)
         p.drawEllipse(knob)
 

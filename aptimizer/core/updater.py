@@ -15,7 +15,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import releases
+from . import flavor, releases
 
 REPO = "mercooler666/Aptimizer"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -106,7 +106,7 @@ def check(current: str) -> Release | None:
 
 def can_self_update() -> bool:
     """Только собранный .exe в папке, куда можно писать."""
-    if not getattr(sys, "frozen", False):
+    if not flavor.SELF_UPDATE or not getattr(sys, "frozen", False):
         return False
     probe = Path(sys.executable).parent / ".write"
     try:

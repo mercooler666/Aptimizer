@@ -1,4 +1,4 @@
-"""Оформление: две темы рабочих страниц (тёмная и светлая), QSS и нарисованные значки."""
+"""Оформление: чёрно-белые темы с мягким объёмом (тёмная и светлая), QSS и нарисованные значки."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -8,32 +8,50 @@ from .core.config import data_dir
 
 THEMES = {
     "dark": {
-        "bg1": "#2a2b2f", "bg2": "#1b1c1f",
-        "panel1": "#303136", "panel2": "#26272b",
-        "card1": "#35363b", "card2": "#2b2c30", "card_hover": "#3a3b41",
-        "edge_hi": "#4a4b52", "edge_lo": "#141517",
-        "inset1": "#1b1c1f", "inset2": "#242529",
-        "btn1": "#404146", "btn2": "#2d2e32", "btn_hover": "#494a50",
-        "text": "#e3e1de", "strong": "#ffffff", "muted": "#94928f",
-        "accent": "#c4603a", "accent_hi": "#da7a50", "accent_lo": "#96421f", "on_accent": "#ffffff",
-        "off_bg": "#303135", "off_text": "#66666a",
-        "ok": "#58b877", "warn": "#dfa04a", "idle": "#6b6a68",
+        "bg1": "#000000", "bg2": "#000000",
+        "panel1": "#0b0b0d", "panel2": "#070708",
+        "card1": "#1f1f22", "card2": "#1a1a1d", "card_hover": "#2a2a2e",
+        "edge_hi": "#3a3a40", "edge_lo": "#09090a",
+        "inset1": "#0f0f11", "inset2": "#151517",
+        "btn1": "#29292d", "btn2": "#232327", "btn_hover": "#34343a",
+        "text": "#e9e9eb", "strong": "#ffffff", "muted": "#a0a0a7",
+        "accent": "#f2f2f3", "accent_hi": "#ffffff", "accent_lo": "#c9c9ce", "on_accent": "#0e0e10",
+        "off_bg": "#1f1f22", "off_text": "#66666d",
+        "ok": "#5fd39a", "warn": "#f0b660", "bad": "#ff7b76", "idle": "#74747c",
+        "glow": "#ffffff",
     },
     "light": {
-        "bg1": "#f1f1f0", "bg2": "#dededd",
-        "panel1": "#ffffff", "panel2": "#f6f6f5",
-        "card1": "#ffffff", "card2": "#f7f7f6", "card_hover": "#ffffff",
-        "edge_hi": "#ffffff", "edge_lo": "#d2d2d0",
-        "inset1": "#e6e6e5", "inset2": "#efefee",
-        "btn1": "#ffffff", "btn2": "#f0f0ef", "btn_hover": "#ffffff",
-        "text": "#1c1c1d", "strong": "#0a0a0b", "muted": "#77777a",
-        "accent": "#111113", "accent_hi": "#38383b", "accent_lo": "#000000", "on_accent": "#ffffff",
-        "off_bg": "#ececeb", "off_text": "#a9a9ab",
-        "ok": "#2f8f55", "warn": "#a86a10", "idle": "#9a9a9d",
+        "bg1": "#f4f4f4", "bg2": "#dddde0",
+        "panel1": "#f7f7f8", "panel2": "#f0f0f2",
+        "card1": "#ffffff", "card2": "#f7f7f8", "card_hover": "#ffffff",
+        "edge_hi": "#ffffff", "edge_lo": "#c9c9ce",
+        "inset1": "#e6e6e9", "inset2": "#f0f0f2",
+        "btn1": "#ffffff", "btn2": "#f4f4f5", "btn_hover": "#ffffff",
+        "text": "#161618", "strong": "#000000", "muted": "#58585e",
+        "accent": "#0c0c0d", "accent_hi": "#2b2b2f", "accent_lo": "#000000", "on_accent": "#ffffff",
+        "off_bg": "#e4e4e7", "off_text": "#8d8d94",
+        "ok": "#17693f", "warn": "#7f4b00", "bad": "#b3261e", "idle": "#8f8f96",
+        "glow": "#4a4a50",
+    },
+}
+
+# прозрачные цвета (формат QSS: rgba с альфой 0-255) — отдельно от C, потому что QColor их не читает
+GLASS = {
+    "dark": {
+        "row": "rgba(255,255,255,11)", "row_hover": "rgba(255,255,255,24)",
+        "row_edge": "rgba(255,255,255,24)", "row_top": "rgba(255,255,255,44)",
+        "card": "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,44), stop:0.05 rgba(255,255,255,24), stop:0.6 rgba(255,255,255,12), stop:1 rgba(255,255,255,26))",
+        "card_edge": "rgba(255,255,255,62)", "card_top": "rgba(255,255,255,150)", "black": "#000000",
+    },
+    "light": {
+        "row": "rgba(255,255,255,170)", "row_hover": "rgba(255,255,255,250)",
+        "row_edge": "rgba(20,20,30,28)", "row_top": "rgba(255,255,255,255)",
+        "card": "rgba(255,255,255,205)", "card_edge": "rgba(20,20,30,38)", "card_top": "rgba(255,255,255,255)", "black": "#0c0c0d",
     },
 }
 
 C: dict[str, str] = dict(THEMES["dark"])
+G: dict[str, str] = dict(GLASS["dark"])
 NAME = "dark"
 
 
@@ -91,12 +109,19 @@ def _draw(p: QPainter, key: str) -> None:
         line(12, 3, 21, 8, 12, 13, 3, 8, 12, 3)
         line(3, 12.5, 12, 17.5, 21, 12.5)
         line(3, 17, 12, 22, 21, 17)
+    elif key == "livery":       # кисть
+        line(20, 3.5, 11, 12.5)
+        circle(8, 16.5, 3.8)
+        line(4.5, 19, 3, 21.5, 7, 20.5)
     elif key == "controls":     # геймпад
         rect(2.5, 7, 19, 11, 5.5)
         line(6, 12.5, 10, 12.5)
         line(8, 10.5, 8, 14.5)
         circle(15.5, 11, 0.6)
         circle(17.5, 14, 0.6)
+    elif key == "menu":         # боковая панель
+        rect(3, 4.5, 18, 15, 3)
+        line(9.5, 4.5, 9.5, 19.5)
     elif key == "presets":      # ползунки
         for y, x in ((6, 15), (12, 8), (18, 13)):
             line(3, y, x - 2.5, y)
@@ -142,6 +167,11 @@ def _draw(p: QPainter, key: str) -> None:
     elif key == "phone":        # смартфон
         p.drawRoundedRect(QRectF(6.5, 2.5, 11, 19), 2.5, 2.5)
         line(10.5, 18.5, 13.5, 18.5)
+    elif key == "camera":       # кинокамера
+        p.drawRoundedRect(QRectF(2.5, 7, 13.5, 11), 2.5, 2.5)
+        line(16, 11, 21.5, 8, 21.5, 17, 16, 14)
+        circle(7, 4.5, 2)
+        circle(12.5, 4.5, 2)
     elif key == "bulb":         # лампочка
         circle(12, 9.5, 6)
         line(9.5, 18, 14.5, 18)
@@ -187,74 +217,109 @@ def icon(key: str, color: str | None = None) -> QIcon:
 def _qss() -> str:
     check = _asset("check", C["on_accent"], [(8, 19), (15, 26), (28, 11)])
     arrow = _asset("arrow", C["muted"], [(9, 14), (18, 23), (27, 14)])
-    bevel = f"border: 1px solid {C['edge_lo']}; border-top-color: {C['edge_hi']};"
-    pressed = f"border: 1px solid {C['edge_lo']}; border-bottom-color: {C['edge_hi']};"
+    raised = f"border: 1px solid {G['row_edge']}; border-top-color: {G['row_top']};"
+    sunken = f"border: 1px solid {C['edge_lo']}; border-bottom-color: {C['edge_hi']};"
     accent = _grad("accent_hi", "accent")
     return f"""
-* {{ font-family: 'Segoe UI'; font-size: 13px; color: {C['text']}; }}
+* {{ font-family: 'Segoe UI Variable Text', 'Segoe UI'; font-size: 13px; color: {C['text']}; }}
 QDialog, QMessageBox {{ background: {_grad('bg1', 'bg2')}; }}
 QStackedWidget, QScrollArea, QWidget#viewport, QWidget#inner {{ background: transparent; border: none; }}
 QLabel {{ background: transparent; }}
 
-QFrame#glassbar {{ background: transparent; border: none; }}
-QLabel#glasslogo {{ font-size: 17px; font-weight: 700; color: #ffffff; }}
-QLabel#glasssub {{ font-size: 11px; color: #d5dbe6; }}
-QLabel#glasstext {{ font-size: 12px; color: #e4e9f2; }}
-QLabel#glasstitle {{ font-size: 22px; font-weight: 700; color: #ffffff; padding: 0 14px; }}
-QPushButton#glass {{ color: #ffffff; font-weight: 600; background: rgba(255,255,255,38); border: 1px solid rgba(255,255,255,90); border-radius: 16px; padding: 7px 14px; }}
-QPushButton#glass:hover {{ background: rgba(255,255,255,80); }}
-QLabel#title {{ font-size: 28px; font-weight: 700; color: {C['strong']}; }}
+QFrame#side {{ background: {G['card']}; border: 1px solid {G['card_edge']}; border-top-color: {G['card_top']}; border-radius: 26px; }}
+QFrame#status {{ background: {G['row']}; border: 1px solid {G['row_edge']}; border-radius: 20px; }}
+QLabel#brand {{ font-size: 16px; font-weight: 700; color: {C['strong']}; }}
+QLabel#dcs {{ font-size: 12px; }}
+QPushButton#nav {{ text-align: left; padding: 9px 14px; min-height: 20px; border: none; border-radius: 19px; background: transparent; color: {C['text']}; }}
+QPushButton#nav:hover {{ background: {G['row_hover']}; }}
+QPushButton#nav:focus {{ border: 1px solid {C['glow']}; }}
+QPushButton#nav:checked {{ background: transparent; border: none; color: {C['on_accent']}; font-weight: 600; }}
+QPushButton#chip {{ padding: 4px 8px; min-height: 18px; border-radius: 13px; font-size: 12px; }}
+QLabel#clock {{ background: {G['card']}; border: 1px solid {G['card_edge']}; border-radius: 19px; padding: 0 16px; font-size: 15px; font-weight: 600; }}
+QLabel#hero {{ font-size: 42px; font-weight: 600; color: {C['strong']}; }}
+QFrame#card {{ background: {G['card']}; border: 1px solid {G['card_edge']}; border-top-color: {G['card_top']}; border-radius: 26px; }}
+QFrame#darkcard {{ background: {G['black']}; border: 1px solid {G['row_edge']}; border-radius: 24px; }}
+QFrame#card QLabel#cardtitle {{ font-size: 15px; font-weight: 600; padding-left: 4px; }}
+QFrame#darkcard QLabel#cardtitle {{ font-size: 15px; font-weight: 600; padding-left: 4px; color: #ffffff; }}
+QLabel#darkhint {{ color: #c9c9ce; font-size: 12px; padding: 0 4px; }}
+QPushButton#round {{ padding: 0; min-width: 48px; max-width: 48px; min-height: 48px; max-height: 48px; border-radius: 24px; border: none; background: #ffffff; color: #000000; font-size: 20px; }}
+QPushButton#round:hover, QPushButton#round:focus {{ background: #d6d6db; }}
+QPushButton#item {{ text-align: left; padding: 6px 10px; min-height: 20px; border-radius: 16px; background: {G['row']}; border: 1px solid {G['row_edge']}; }}
+QPushButton#item:hover, QPushButton#item:focus {{ background: {C['accent']}; border-color: {C['accent']}; color: {C['on_accent']}; }}
+QPushButton#darkitem {{ text-align: left; padding: 6px 10px; min-height: 20px; border-radius: 16px; color: #ffffff; background: rgba(255,255,255,28); border: 1px solid rgba(255,255,255,60); }}
+QPushButton#darkitem:hover, QPushButton#darkitem:focus {{ background: #ffffff; color: #000000; }}
+QLabel#title {{ font-size: 28px; font-weight: 600; color: {C['strong']}; }}
 QLabel#muted, QLabel#desc {{ color: {C['muted']}; font-size: 12px; }}
 QLabel#section {{ color: {C['muted']}; font-size: 11px; font-weight: 700; margin-top: 10px; margin-left: 4px; }}
 QLabel#warn {{ color: {C['warn']}; font-size: 12px; }}
+QLabel#icwarn {{ color: {C['warn']}; font-weight: 600; }}
+QLabel#icok {{ color: {C['ok']}; font-weight: 600; }}
 
-QPushButton {{ min-height: 18px; padding: 7px 16px; border-radius: 16px; {bevel} background: {_grad('btn1', 'btn2')}; }}
-QPushButton:hover {{ background: {C['btn_hover']}; }}
-QPushButton:pressed {{ background: {_grad('inset1', 'inset2')}; {pressed} }}
+QPushButton {{ min-height: 18px; padding: 7px 16px; border-radius: 16px; {raised} background: {_grad('btn1', 'btn2')}; }}
+QPushButton:hover {{ background: {C['btn_hover']}; border-color: {C['accent_hi']}; }}
+QPushButton:pressed {{ background: {_grad('inset1', 'inset2')}; {sunken} }}
+QPushButton:focus {{ border-color: {C['glow']}; }}
+QPushButton:checked {{ border: 2px solid {C['accent']}; }}
 QPushButton:disabled {{ color: {C['off_text']}; background: {C['off_bg']}; border-color: {C['off_bg']}; }}
 QPushButton#primary {{ background: {accent}; color: {C['on_accent']}; font-weight: 600; padding: 9px 26px; border-radius: 18px;
     border: 1px solid {C['accent_lo']}; border-top-color: {C['accent_hi']}; }}
-QPushButton#primary:hover {{ background: {C['accent_hi']}; }}
+QPushButton#primary:hover {{ background: {C['accent_hi']}; border-color: {C['glow']}; }}
+QPushButton#primary:focus {{ border-color: {C['glow']}; }}
 QPushButton#primary:pressed {{ background: {C['accent_lo']}; }}
 QPushButton#primary:disabled {{ background: {C['off_bg']}; color: {C['off_text']}; border-color: {C['off_bg']}; }}
 QPushButton#icon {{ padding: 7px 0; }}
 
-QFrame#segbar {{ background: {_grad('inset1', 'inset2')}; {pressed} border-radius: 19px; }}
-QPushButton#seg {{ background: transparent; border: 1px solid transparent; border-radius: 15px; padding: 5px 16px; color: {C['muted']}; }}
-QPushButton#seg:hover {{ color: {C['text']}; }}
+QFrame#segbar {{ background: {_grad('inset1', 'inset2')}; {sunken} border-radius: 19px; }}
+QPushButton#seg {{ background: transparent; border: 1px solid transparent; border-radius: 15px; padding: 5px 10px; color: {C['muted']}; }}
+QPushButton#seg:hover {{ color: {C['text']}; background: {G['row_hover']}; }}
+QPushButton#seg:focus {{ border-color: {C['glow']}; }}
 QPushButton#seg:checked {{ background: {accent}; color: {C['on_accent']}; border-color: {C['accent_lo']}; border-top-color: {C['accent_hi']}; }}
 
-QFrame#row {{ background: {_grad('card1', 'card2')}; {bevel} border-radius: 16px; }}
-QFrame#row:hover {{ background: {C['card_hover']}; }}
+QFrame#row {{ background: {G['row']}; {raised} border-radius: 18px; }}
+QFrame#row:hover {{ background: {G['row_hover']}; }}
 QFrame#row QLabel, QFrame#row QCheckBox {{ background: transparent; }}
 
 QCheckBox {{ spacing: 9px; background: transparent; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 6px; border: 1px solid {C['idle']}; background: {_grad('inset1', 'inset2')}; }}
-QCheckBox::indicator:checked {{ background: {accent}; border: 1px solid {C['accent_lo']}; image: url("{check}"); }}
-QCheckBox::indicator:disabled {{ background: {C['off_bg']}; }}
+QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 7px; border: 1px solid {C['idle']}; background: {_grad('inset1', 'inset2')}; }}
+QCheckBox::indicator:hover, QCheckBox::indicator:focus {{ border: 1px solid {C['glow']}; }}
+QCheckBox::indicator:checked {{ background: {accent}; border: 1px solid {C['accent_hi']}; image: url("{check}"); }}
+QCheckBox::indicator:disabled {{ background: {C['off_bg']}; border: 1px solid {C['off_text']}; }}
 
-QLineEdit, QComboBox {{ min-height: 18px; background: {_grad('inset1', 'inset2')}; {pressed} border-radius: 12px; padding: 7px 12px;
+QLineEdit, QComboBox {{ min-height: 18px; background: {_grad('inset1', 'inset2')}; {sunken} border-radius: 16px; padding: 7px 14px;
     selection-background-color: {C['accent']}; selection-color: {C['on_accent']}; }}
-QLineEdit:focus, QComboBox:focus {{ border: 1px solid {C['accent']}; }}
+QLineEdit {{ placeholder-text-color: {C['muted']}; }}
+QLineEdit:focus, QComboBox:focus {{ border: 1px solid {C['glow']}; }}
 QComboBox QLineEdit {{ background: transparent; border: none; padding: 0; min-height: 0; }}
 QComboBox::drop-down {{ border: none; width: 30px; }}
 QComboBox::down-arrow {{ image: url("{arrow}"); width: 13px; height: 13px; }}
-QComboBox QAbstractItemView {{ background: {C['card2']}; border: 1px solid {C['edge_lo']}; padding: 4px; outline: none;
+QComboBox QAbstractItemView {{ background: {C['card2']}; border: 1px solid {C['edge_hi']}; padding: 4px; outline: none;
     selection-background-color: {C['accent']}; selection-color: {C['on_accent']}; }}
 
-QProgressBar {{ background: {C['inset1']}; {pressed} border-radius: 5px; min-height: 8px; max-height: 8px; color: transparent; }}
-QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
+QListWidget {{ background: {G['row']}; {raised} border-radius: 14px; padding: 4px; outline: none; }}
+QListWidget::item {{ padding: 4px 8px; border-radius: 9px; }}
+QListWidget::item:hover {{ background: {G['row_hover']}; }}
+QListWidget::item:selected {{ background: {accent}; color: {C['on_accent']}; }}
+QDoubleSpinBox {{ min-height: 18px; background: {_grad('inset1', 'inset2')}; {sunken} border-radius: 12px; padding: 3px 10px; }}
+QDoubleSpinBox:focus {{ border: 1px solid {C['glow']}; }}
+
+QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {C['inset1']}; border: 1px solid {G['row_edge']}; }}
+QSlider::sub-page:horizontal {{ border-radius: 3px; background: {accent}; }}
+QSlider::handle:horizontal {{ width: 18px; margin: -7px 0; border-radius: 9px; background: {accent}; border: 1px solid {C['accent_hi']}; }}
+QSlider::handle:horizontal:focus {{ border: 3px solid {C['idle']}; }}
+
+QProgressBar {{ background: {C['inset1']}; {sunken} border-radius: 5px; min-height: 8px; max-height: 8px; color: transparent; }}
+QProgressBar::chunk {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {C['accent']}, stop:1 {C['glow']}); border-radius: 4px; }}
 
 QScrollBar:vertical {{ background: transparent; width: 9px; margin: 0; }}
-QScrollBar::handle:vertical {{ background: {C['btn1'] if NAME == 'dark' else C['edge_lo']}; border-radius: 4px; min-height: 36px; }}
+QScrollBar::handle:vertical {{ background: {C['btn_hover'] if NAME == 'dark' else C['edge_lo']}; border-radius: 4px; min-height: 36px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
-QMenu {{ background: {C['card2']}; border: 1px solid {C['edge_lo']}; padding: 5px; }}
+QMenu {{ background: {C['card2']}; border: 1px solid {C['edge_hi']}; padding: 5px; }}
 QMenu::item {{ padding: 7px 18px; border-radius: 8px; }}
 QMenu::item:selected {{ background: {C['accent']}; color: {C['on_accent']}; }}
 QToolTip {{ background: {C['card1']}; color: {C['text']}; border: 1px solid {C['accent']}; padding: 5px 8px; }}
-QTextBrowser, QPlainTextEdit {{ background: {_grad('inset1', 'inset2')}; {pressed} border-radius: 16px; padding: 10px;
+QTextBrowser, QPlainTextEdit {{ background: {_grad('inset1', 'inset2')}; {sunken} border-radius: 18px; padding: 10px;
     selection-background-color: {C['accent']}; selection-color: {C['on_accent']}; }}
 """
 
@@ -264,6 +329,8 @@ def apply(app, name: str) -> None:
     NAME = name if name in THEMES else "dark"
     C.clear()
     C.update(THEMES[NAME])
+    G.clear()
+    G.update(GLASS[NAME])
     # заголовок окна и системные диалоги — в тон теме
     app.styleHints().setColorScheme(Qt.ColorScheme.Dark if NAME == "dark" else Qt.ColorScheme.Light)
     pal = QPalette()
