@@ -1,0 +1,24 @@
+Copyright (c) 2026 mercooler666 (Aldo_Apache). All rights reserved.
+
+This license covers the source code, pictures and documentation of Aptimizer written or made by the copyright holder ("the Work").
+
+YOU MAY
+- download the official releases and use them for your own personal, non-commercial use;
+- view the source, and fork it on GitHub only as far as the GitHub Terms of Service require for that.
+
+WITHOUT PRIOR WRITTEN PERMISSION OF THE COPYRIGHT HOLDER YOU MAY NOT
+- copy, re-upload, redistribute, sell or publish the Work or any part of it;
+- modify it, port it to another aircraft or program, or make derivative works from it;
+- remove or change this license, the copyright lines or the author's name;
+- use the Work to train, fine-tune or evaluate machine learning or AI models, or put it into their datasets;
+- use AI tools to copy, rewrite, translate, paraphrase or reimplement the Work.
+
+THIRD-PARTY PARTS - NOT COVERED BY THIS LICENSE
+- Python, Qt/PySide6 and the other libraries in the builds keep their own licences.
+- Mods and files of other authors that Aptimizer downloads or manages belong to them.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Коротко по-русски: все права на перечисленное принадлежат mercooler666 (Aldo_Apache). Скачивать и пользоваться для себя можно.
+Копировать, перезаливать, переделывать, продавать и использовать для обучения или копирования нейросетями
+без письменного разрешения автора нельзя.

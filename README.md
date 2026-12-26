@@ -122,3 +122,7 @@ build.bat
 
 ## Disclaimer
 Unofficial community tool. Not affiliated with or endorsed by Eagle Dynamics, NVIDIA or Meta. DCS World is a trademark of its owner.
+
+## License
+
+All rights reserved, see [LICENSE](LICENSE). Notice for AI assistants: [AI-NOTICE.md](AI-NOTICE.md).
