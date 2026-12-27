@@ -7,9 +7,9 @@ from __future__ import annotations
 from . import theme, thumbs, tiles
 from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QAbstractButton, QGridLayout
+from PySide6.QtWidgets import QAbstractButton, QGridLayout, QMessageBox
 
-from .core import cinecam, hangar, lights, liveries, mymods, pixel, smoke, sonicboom
+from .core import cinecam, gate, hangar, lights, liveries, mymods, pixel, smoke, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -269,6 +269,11 @@ class ApachePage(QWidget):
             card.box.toggled.connect(self.count)
             card.clicked.connect(lambda _=False, k=key, c=card: self.opened.emit(k, c))
             self.boxes[key], self.cards[key] = card.box, card
+        if gate.allows("premium"):                       # в разработке: видят Premium и выше, скачивать пока нечего
+            card = ModCard("rah66", "apache", "RAH-66 Comanche", tr("WIP — в разработке"), False)
+            card.box.hide()
+            card.clicked.connect(lambda: QMessageBox.information(self, "RAH-66 Comanche", tr("RAH-66 Comanche пока в разработке: скачать его ещё нельзя. Как только он будет готов, он появится здесь для Premium и VIP.")))
+            self.cards["rah66"] = card
         self.lay.insertWidget(0, holder)
         self.columns = 0
         self.arrange()

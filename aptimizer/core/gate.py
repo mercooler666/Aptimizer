@@ -115,6 +115,18 @@ def login(name: str, password: str) -> None:
     _save("session", json.dumps({"token": data["token"], "level": data["level"], "login": data["login"]}))
 
 
+def register(name: str, password: str) -> None:
+    """Новый аккаунт (базовый уровень) и сразу вход в него."""
+    try:
+        data = _call("/v1/register", {"login": name, "password": password})
+    except urllib.error.HTTPError as e:
+        raise Error({400: "Логин: 3–32 символа (латиница, цифры, _ . -). Пароль: не короче 10 символов.",
+                     409: "Такой логин уже занят.", 429: "Слишком много попыток. Подождите минуту."}.get(e.code, f"HTTP {e.code}")) from None
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise Error(f"Сеть: {e}") from None
+    _save("session", json.dumps({"token": data["token"], "level": data["level"], "login": data["login"]}))
+
+
 def logout() -> None:
     s = session()
     forget()

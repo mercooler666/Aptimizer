@@ -34,11 +34,15 @@ class AccountBox(QWidget):
         self.password.returnPressed.connect(self.login)
         self.enter = QPushButton("Войти")
         self.enter.clicked.connect(self.login)
+        self.join = QPushButton("Регистрация")
+        self.join.clicked.connect(self.register)
         self.leave = QPushButton("Выйти")
         self.leave.clicked.connect(self.logout)
-        for w in (self.name, self.password, self.enter, self.leave):
+        for w in (self.name, self.password, self.enter, self.join, self.leave):
             row.addWidget(w, 1 if isinstance(w, QLineEdit) else 0)
         v.addLayout(row)
+        self.rules = label("Нет аккаунта? Придумайте логин (3–32 символа: латиница, цифры, _ . -) и пароль не короче 10 символов и нажмите «Регистрация».", "muted", True)
+        v.addWidget(self.rules)
         keys = QHBoxLayout()
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
@@ -54,7 +58,7 @@ class AccountBox(QWidget):
         s = gate.session()
         text = tr("Ваш уровень: {v}").format(v=tr(gate.TITLES[gate.level()]))
         self.state.setText(text + (" · " + s.get("login", "") if s else ""))
-        for w in (self.name, self.password, self.enter):
+        for w in (self.name, self.password, self.enter, self.join, self.rules):
             w.setVisible(not s)
         self.leave.setVisible(bool(s))
 
@@ -62,21 +66,28 @@ class AccountBox(QWidget):
         super().showEvent(e)
         self.render()
 
-    def login(self):
+    def register(self):
+        self.login(gate.register)
+
+    def login(self, how=None):
         name, password = self.name.text().strip(), self.password.text()
         if not name or not password or not self.enter.isEnabled():
             return
+        how = how if callable(how) else gate.login        # кнопка передаёт сюда свой флажок
         self.enter.setEnabled(False)
+        self.join.setEnabled(False)
 
         def done(_res, err):
             self.enter.setEnabled(True)
-            self.password.clear()
+            self.join.setEnabled(True)
+            if not err:
+                self.password.clear()
             self.render()
             if err:
                 warn(self, str(err))
             else:
                 self.changed.emit()
-        run_async(lambda: gate.login(name, password), done)
+        run_async(lambda: how(name, password), done)
 
     def logout(self):
         def done(_res, _err):
