@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 
 from . import cleaner, releases
 from .config import backup_dir
-from .mymods import ModsError, fetch
+from .mymods import ModsError, _add_export, _Backup, _remove_export, fetch
 
 REPO = "mercooler666/Pixel-Phone-for-DCS"
 ASSET = "Pixel_Phone_MiG-29.zip"
@@ -23,6 +23,7 @@ PAGE_URL = f"https://github.com/{REPO}"
 FOLDER = "Google_Pixel_11_Pro_DCS"
 PREFIX = "Mods/tech/" + FOLDER + "/"
 HOOK = "Scripts/Hooks/PixelShot.lua"
+EXPORT = "PixelExport.lua"                  # данные для Pilots, RWR и звонка; нужна строка в Export.lua
 MODS = ("pixel",)
 
 
@@ -78,7 +79,7 @@ def install(user: Path, key: str, rel: Latest, backups: Path | None = None) -> N
         with zipfile.ZipFile(archive) as z:
             files = [n for n in z.namelist() if not n.endswith("/")]
             for n in files:
-                if ".." in PurePosixPath(n).parts or ":" in n or "\\" in n or not (n.startswith(PREFIX) or n == HOOK):
+                if ".." in PurePosixPath(n).parts or ":" in n or "\\" in n or not (n.startswith(PREFIX) or n in (HOOK, "Scripts/" + EXPORT)):
                     raise ModsError("Архив мода содержит неожиданные файлы — установка отменена")
             if (user / PREFIX).is_dir():
                 _keep(user / PREFIX)
@@ -86,10 +87,14 @@ def install(user: Path, key: str, rel: Latest, backups: Path | None = None) -> N
                 dest = user / n
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(z.read(n))
+            if "Scripts/" + EXPORT in files:
+                _add_export(user, EXPORT, _Backup(user, backups or backup_dir("mods")))
 
 
 def remove(user: Path, key: str = "pixel", backups: Path | None = None) -> None:
     _guard(user)
     if (user / PREFIX).is_dir():
         _keep(user / PREFIX)
-    (user / HOOK).unlink(missing_ok=True)           # файл мода, есть в архиве релиза
+    (user / HOOK).unlink(missing_ok=True)           # файлы мода, есть в архиве релиза
+    _remove_export(user, EXPORT, _Backup(user, backups or backup_dir("mods")))
+    (user / "Scripts" / EXPORT).unlink(missing_ok=True)

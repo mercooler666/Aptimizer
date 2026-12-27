@@ -19,6 +19,9 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.21
+- Google Pixel 0.3.0 can be installed and removed: its export script and the line in Export.lua are handled for you.
+
 ## New in 0.9.20
 
 - **Login** icon on the home screen: sign in to your account.
