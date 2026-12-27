@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from . import ui_hub, updates
-from .core import cleaner, releases, updater
+from .core import cleaner, gate, lights, mymods, pixel, releases, updater
 from .ui_common import *  # noqa: F403
 
 
@@ -92,13 +92,20 @@ class UpdatesPage(QWidget):
             return updates.check(self.cfg)
         run_async(work, done)
 
+    @staticmethod
+    def allowed(target: str) -> bool:
+        """Мод по уровню доступа: недоступные не пытаемся ставить при каждом запуске."""
+        repo = (mymods.REPO if target.startswith("phone_") else lights.REPO if target.startswith("lights") else
+                pixel.REPO if target == "pixel" else "")     # ливреи открыты всем
+        return not repo or gate.allows(releases.need(repo))
+
     def auto(self, found):
         """При запуске: установленные моды обновляются сами. Сначала программа — после её перезапуска очередь модов."""
         if not self.cfg.auto_update or cleaner.dcs_running():
             return
         if any(f[4] == "app" and f[3] != self.cfg.update_tried for f in found) and updater.can_self_update():
             return
-        self.run([f for f in found if f[4] != "app" and self.cfg.mods_tried.get(f[4]) != f[3]], quiet=True)
+        self.run([f for f in found if f[4] != "app" and self.cfg.mods_tried.get(f[4]) != f[3] and self.allowed(f[4])], quiet=True)
 
     def run(self, items, quiet=False):
         if self.busy or not items:

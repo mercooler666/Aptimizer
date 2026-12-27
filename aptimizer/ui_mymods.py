@@ -4,7 +4,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import gate, lights, mymods, pixel, releases
+from .core import gate, lights, liveries, mymods, pixel, releases
 from .core import updater
 from .core.config import backup_dir
 from .logo import ASSETS
@@ -51,6 +51,11 @@ M2000_LIGHTS = (
     "На серверах с проверкой целостности может не работать. Другие игроки видят огни, только если мод стоит и у них.",
     "В полёте пока не проверено.",
 )
+TBIRDS = (
+    'Куда ставится: Saved Games\\DCS\\Liveries\\F-15C, папки «Thunderbirds 2027» и «Thunderbirds 2027 1»…«8».',
+    'Номерные ливреи берут текстуры из базовой, поэтому ставятся все вместе.',
+    'Папки с такими же именами, если они уже есть, не удаляются, а переносятся в Backups.',
+)
 PIXEL = (
     "Цельный вертикальный телефон слева от iPhone 18 Pro Max. Только MiG-29 Fulcrum, держателя нет.",
     "Главный экран: время, дата, обои и значки приложений.",
@@ -61,6 +66,8 @@ PIXEL = (
 )
 # ключ мода -> (название, подпись, картинки, пункты)
 PAGES = {
+    "tbirds": ('Thunderbirds 2027 — F-15C', 'Девять ливрей F-15C: базовая и бортовые номера 1–8. Доступны всем, аккаунт не нужен.',
+              ("tbirds_1.jpg",), TBIRDS),
     "pixel": ("Google Pixel 11 Pro — MiG-29A", "Телефон с селфи-камерой. Левый клик по экрану, полоска внизу — домой.",
               ("pixel_1.jpg", "pixel_2.jpg"), PIXEL),
     "f15": ("iPhone Duo — F-15C", "Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.",
@@ -77,7 +84,7 @@ PAGES = {
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
 IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
 IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
-IC = {"pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH}
+IC = {"tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH}
 
 
 class Picture(QWidget):
@@ -118,7 +125,7 @@ class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
         self.cfg, self.key = cfg, key
-        self.api = lights if key in lights.MODS else pixel if key in pixel.MODS else mymods
+        self.api = liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else mymods
         self.latest: mymods.Latest | None = None
         self.busy = False
         title, sub, images, features = PAGES[key]
@@ -170,16 +177,6 @@ class MyModPage(QWidget):
             line.setMinimumWidth(1)                         # иначе текст уезжает под полосу прокрутки
             lay.insertWidget(lay.count() - 1, line)
         v.addWidget(sa, 1)
-        if gate.URL:                                        # ключ доступа к закрытым модам
-            row = QHBoxLayout()
-            self.key_edit = QLineEdit()
-            self.key_edit.setEchoMode(QLineEdit.Password)
-            self.key_edit.setPlaceholderText(tr("Ключ доступа к модам"))
-            save = QPushButton("Сохранить ключ")
-            save.clicked.connect(self.save_key)
-            row.addWidget(self.key_edit, 1)
-            row.addWidget(save)
-            v.addLayout(row)
         self.status = label("", "muted", True)
         v.addWidget(self.status)
         h = QHBoxLayout()
@@ -200,10 +197,10 @@ class MyModPage(QWidget):
         link.addStretch()
         v.addLayout(link)
 
-    def save_key(self):
-        gate.set_key(self.key_edit.text())
-        self.key_edit.clear()
-        info(self, tr("Ключ сохранён.") if gate.key() else tr("Ключ удалён."))
+    def locked(self) -> str:
+        """Название уровня, которого не хватает, или пусто."""
+        need = releases.need(self.api.REPO)
+        return "" if gate.allows(need) else gate.TITLES.get(need, need)
 
     def pick(self, shots, i):
         self.picture.show_image(shots[i])
@@ -242,12 +239,18 @@ class MyModPage(QWidget):
                 text += "\n" + tr("Найдена старая версия F15C_Apache_Iphone.")
             if have and self.api is lights and lights.stale(user, self.cfg.game, self.key):
                 text += "\n" + tr("DCS обновила модель самолёта: удалите мод или поставьте новую версию.")
+        lock = self.locked()
+        if lock:
+            text += "\n🔒 " + tr("Нужен доступ: {v}").format(v=lock)
         self.status.setText(text)
         if not have:
             self.go.setText(tr("Установить"))
         else:
             self.go.setText(tr("Обновить мод") if new and updater.vkey(new) > updater.vkey(ver) else tr("Переустановить"))
         self.go.setEnabled(not self.busy and bool(user) and bool(new))
+        if lock:
+            self.go.setText(tr("Как получить доступ"))
+            self.go.setEnabled(True)
         self.delete.setEnabled(not self.busy and have)
 
     def _run(self, work, ok_text):
@@ -264,6 +267,9 @@ class MyModPage(QWidget):
         run_async(work, done)
 
     def install(self):
+        if self.locked():
+            self.window().access.announce()
+            return
         user, rel = self.cfg.user, self.latest
         backups = backup_dir("settings") / "mymods"
         if self.api is lights:
@@ -271,6 +277,10 @@ class MyModPage(QWidget):
                     path=user / "Mods" / "tech" / lights.MODS[self.key].folder)):
                 game = self.cfg.game
                 self._run(lambda: lights.install(user, game, self.key, rel, backups), "Мод установлен.")
+            return
+        if self.api is liveries:
+            if ask(self, tr('Ливреи будут установлены в {path}. Продолжить?').format(path=user / liveries.PREFIX)):
+                self._run(lambda: liveries.install(user, self.key, rel), "Мод установлен.")
             return
         if self.api is pixel:
             if ask(self, tr("Мод будет установлен в {path}, хук снимков — в Scripts\\Hooks. Продолжить?").format(path=user / pixel.PREFIX)):

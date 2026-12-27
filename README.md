@@ -19,6 +19,12 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.19
+
+- **Accounts** (Settings): the author's mods open by access level, Premium or VIP. The rest of Aptimizer works without an account.
+- The version number is shown in the bottom left corner.
+- **Thunderbirds 2027** F-15C liveries in Apache mods, free for everyone.
+
 ## New in 0.9.18
 
 - **Mods update themselves** when Aptimizer starts (only installed ones, only to a newer version, not while DCS runs). Turn it off with the update checkbox in Settings.

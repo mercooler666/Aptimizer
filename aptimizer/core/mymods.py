@@ -115,15 +115,22 @@ def latest() -> Latest:
 def fetch(url: str, sha256: str, dest: Path) -> None:
     request = urllib.request.Request(url, headers={"user-agent": "Aptimizer"})
     if gate.owns(url):                  # ключ уходит только нашему серверу и не переносится при перенаправлении
-        if not gate.key():
+        if not gate.headers() and "/v1/liveries/" not in url:     # ливреи доступны без аккаунта
             raise ModsError(gate.NO_KEY)
-        request.add_unredirected_header(gate.KEY_HEADER, gate.key())
+        for name, value in gate.headers().items():
+            request.add_unredirected_header(name, value)
     try:
         with urllib.request.urlopen(request, timeout=60) as resp, open(dest, "wb") as out:
             shutil.copyfileobj(resp, out)
     except urllib.error.HTTPError as e:
-        if e.code == 403 and gate.owns(url):
-            raise ModsError("Ключ доступа не подходит или отозван.") from None
+        if gate.owns(url) and e.code == 401:
+            gate.forget()
+            raise ModsError("Вход устарел: войдите в аккаунт ещё раз.") from None
+        if gate.owns(url) and e.code == 403:
+            raise ModsError("Вашего уровня доступа не хватает для этого мода." if gate.level() != "basic"
+                            else "Ключ доступа не подходит или отозван.") from None
+        if gate.owns(url) and e.code == 429:
+            raise ModsError("Слишком много попыток. Подождите минуту.") from None
         raise ModsError(f"Сеть: {e}") from None
     except (urllib.error.URLError, OSError) as e:
         raise ModsError(f"Сеть: {e}") from None

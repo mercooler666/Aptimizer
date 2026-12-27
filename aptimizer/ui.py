@@ -9,6 +9,8 @@ from datetime import datetime
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
+from .account import AccessNote, AccountBox
+from .core import gate
 from . import i18n, logo, theme
 from . import __version__
 from .core import releases, updater
@@ -315,6 +317,10 @@ class SettingsPage(QWidget):
         lang.setCurrentIndex(max(0, lang.findData(cfg.lang)))
         lang.activated.connect(lambda _: self.language.emit(lang.currentData()))
         v.addWidget(lang)
+        v.addSpacing(10)
+        self.account = AccountBox()
+        v.addWidget(self.account)
+        v.addSpacing(10)
         v.addWidget(QLabel("Обои главного экрана"))
         v.addLayout(self._wallpaper_row())
         v.addSpacing(10)
@@ -994,7 +1000,7 @@ FOLDERS = {
     "mods": ("Моды", (("modsaved", "mods", "Saved Games", ""), ("modlib", "mods", "Библиотека", ""),
                       ("apache", "mods", "Apache mods", ""), ("liveries", "livery", "Ливреи", ""))),
     "apmods": ("Apache mods", (("apache_back", "mods", "← Apache mods", ""), ("phone_f15", "phone", "iPhone F-15", ""),
-                               ("phone_mig29", "phone", "MiG-29", ""), ("pixel", "phone", "Pixel 11", ""), ("lights_f15", "bulb", "Гирлянда F-15", ""),
+                               ("phone_mig29", "phone", "MiG-29", ""), ("pixel", "phone", "Pixel 11", ""), ("tbirds", "f15", "Thunderbirds", ""), ("lights_f15", "bulb", "Гирлянда F-15", ""),
                                ("lights_c130", "bulb", "Гирлянда C-130", ""), ("lights_m2000", "bulb", "Mirage 2000", ""), ("cinecam", "camera", "Камера", ""),
                                ("emptyhangar", "hangar", "VR-меню", ""), ("smoke", "clean", "Дым", ""),
                                ("sonicboom", "game", "SonicBoom3D", ""))),
@@ -1021,7 +1027,7 @@ GROUPS = (
                     ("clean:tracks", "replay", "Повторы", "Отметит только повторы"), ("clean:" + SHADERS, "spark", "Шейдеры", "Отметит только шейдеры"))),
     ("Моды", 3, (("modsaved", "saved", "Saved Games", "Установленные моды"), ("modlib", "library", "Библиотека", "Включение и выключение"),
                  ("apache", "apache", "Apache mods", "Мои моды"), ("liveries", "livery", "Ливреи", "Копирование и перенос"),
-                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"),
+                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"), ("tbirds", "f15", "Thunderbirds", 'Thunderbirds 2027 — F-15C'),
                  ("lights_f15", "bulb", "Гирлянды", "IC: может не пройти"), ("cinecam", "video", "Камера", "Пролёты и кривые"),
                  ("emptyhangar", "vr", "VR-меню", "Меню в VR без ангара"))),
     ("Ангар", 2, (("controls", "gamepad", "Управление", "Экспорт и импорт биндов"), ("presets", "sliders", "Пресеты", "Настройки графики"),
@@ -1090,7 +1096,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "pixel": MyModPage(self.cfg, "pixel"),
+        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "pixel": MyModPage(self.cfg, "pixel"), "tbirds": MyModPage(self.cfg, "tbirds"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
@@ -1149,6 +1155,10 @@ class MainWindow(QWidget):
         self.credit.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.credit.setStyleSheet("font-size: 10px; color: #8e8e93; background: rgba(128,128,128,40); border-radius: 7px; padding: 1px 7px;")
         self.credit.adjustSize()
+        self.version_tag = QLabel(f"v{__version__}", self)             # версия в левом нижнем углу
+        self.version_tag.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.version_tag.setStyleSheet(self.credit.styleSheet())
+        self.version_tag.adjustSize()
         self.winter = Winter(self)
         self.winter.caps = [self.title, self.dock]        # шапки снега
         self.widgets = widgets.Layer(self.home, self.cfg)
@@ -1162,6 +1172,9 @@ class MainWindow(QWidget):
         self.pages["ic"].changed.connect(self.show_ic)
         self.toast = Toast(self)
         self.toast.opened.connect(self.go)
+        self.access = AccessNote(self)
+        self.access.opened.connect(self.go)
+        QTimer.singleShot(1500, lambda: run_async(gate.refresh, lambda _r, _e: self.show_access()))
         QTimer.singleShot(2500, self.look_for_updates)
         self.updates_timer = QTimer(self, interval=EVERY, timeout=self.look_for_updates)
         self.updates_timer.start()
@@ -1266,8 +1279,10 @@ class MainWindow(QWidget):
         self.lights.move(16, 11)
         self.visitor.place()
         self.toast.place()
+        self.access.place()
         self.island.place()
         self.credit.move(self.width() - self.credit.width() - 8, self.height() - self.credit.height() - 4)
+        self.version_tag.move(8, self.height() - self.version_tag.height() - 4)
         if self.winter.on:
             self.winter.place()
         self.raise_overlays()
@@ -1280,7 +1295,7 @@ class MainWindow(QWidget):
         self.raise_overlays()
 
     def raise_overlays(self):
-        for widget in (self.title, self.toast, self.visitor, self.winter, self.credit, self.lights, self.island):
+        for widget in (self.title, self.toast, self.access, self.visitor, self.winter, self.credit, self.version_tag, self.lights, self.island):
             widget.raise_()
 
     def show_ic(self, state):
@@ -1418,6 +1433,13 @@ class MainWindow(QWidget):
                 self.toast.announce(found)
                 self.pages["updates"].auto(found)
         run_async(lambda: check_updates(self.cfg), done)
+
+    def show_access(self):
+        self.pages["settings"].account.render()
+        if gate.level() == "basic" and not self.cfg.access_note_seen:
+            self.cfg.access_note_seen = True
+            self.cfg.save()
+            self.access.announce()
 
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""

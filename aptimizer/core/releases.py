@@ -93,6 +93,12 @@ def local_time(iso: str) -> str:
         return ""
 
 
+def need(repo: str) -> str:
+    """Какой уровень нужен для мода: что сказал сервер в прошлый раз, без обращения к сети."""
+    hit = _cached(repo)
+    return (hit and hit[1].get("level")) or gate.NEED.get(gate.MODS.get(repo, ""), "basic")
+
+
 def latest(repo: str) -> dict:
     """Словарь как у GitHub API: tag_name и assets. Ошибки — те же, что у urllib."""
     hit = _cached(repo)
