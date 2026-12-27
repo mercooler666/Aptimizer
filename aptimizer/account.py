@@ -10,7 +10,7 @@ from .core import gate
 from .ui_common import *  # noqa: F403
 from .updates import Toast
 
-HOW = ("Premium — iPhone Duo и гирлянды. VIP — всё из Premium, Google Pixel 11 Pro и будущие личные моды автора.",
+HOW = ("Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP и будущие личные моды автора.",
        "Чтобы получить доступ, напишите автору (Aldo_Apache) в Instagram или TikTok, затем войдите в аккаунт в Настройках.")
 CONTACTS = (("Instagram", "https://www.instagram.com/aldo_apache_7734/"), ("TikTok", "https://www.tiktok.com/@aldo_apache_7734"))
 
