@@ -4,7 +4,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import lights, mymods, releases
+from .core import gate, lights, mymods, releases
 from .core.config import backup_dir
 from .logo import ASSETS
 from PySide6.QtCore import QRectF, QSize
@@ -159,6 +159,16 @@ class MyModPage(QWidget):
             line.setMinimumWidth(1)                         # иначе текст уезжает под полосу прокрутки
             lay.insertWidget(lay.count() - 1, line)
         v.addWidget(sa, 1)
+        if gate.URL:                                        # ключ доступа к закрытым модам
+            row = QHBoxLayout()
+            self.key_edit = QLineEdit()
+            self.key_edit.setEchoMode(QLineEdit.Password)
+            self.key_edit.setPlaceholderText(tr("Ключ доступа к модам"))
+            save = QPushButton("Сохранить ключ")
+            save.clicked.connect(self.save_key)
+            row.addWidget(self.key_edit, 1)
+            row.addWidget(save)
+            v.addLayout(row)
         self.status = label("", "muted", True)
         v.addWidget(self.status)
         h = QHBoxLayout()
@@ -169,6 +179,7 @@ class MyModPage(QWidget):
         self.delete.clicked.connect(self.remove)
         page = QPushButton("Страница на GitHub ↗")
         page.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.api.PAGE_URL)))
+        page.setVisible(not gate.URL)                       # у закрытого репозитория страницы для всех нет
         h.addWidget(self.go)
         h.addWidget(self.delete)
         h.addStretch()
@@ -177,6 +188,11 @@ class MyModPage(QWidget):
         link.addWidget(page)
         link.addStretch()
         v.addLayout(link)
+
+    def save_key(self):
+        gate.set_key(self.key_edit.text())
+        self.key_edit.clear()
+        info(self, tr("Ключ сохранён.") if gate.key() else tr("Ключ удалён."))
 
     def pick(self, shots, i):
         self.picture.show_image(shots[i])

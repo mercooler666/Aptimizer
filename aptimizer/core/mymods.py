@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import cleaner, releases
+from . import cleaner, gate, releases
 
 REPO = "mercooler666/iPhone-Duo-Fold-for-DCS"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -113,9 +113,18 @@ def latest() -> Latest:
 
 
 def fetch(url: str, sha256: str, dest: Path) -> None:
+    request = urllib.request.Request(url, headers={"user-agent": "Aptimizer"})
+    if gate.owns(url):                  # ключ уходит только нашему серверу и не переносится при перенаправлении
+        if not gate.key():
+            raise ModsError(gate.NO_KEY)
+        request.add_unredirected_header(gate.KEY_HEADER, gate.key())
     try:
-        with _open(url, 60) as resp, open(dest, "wb") as out:
+        with urllib.request.urlopen(request, timeout=60) as resp, open(dest, "wb") as out:
             shutil.copyfileobj(resp, out)
+    except urllib.error.HTTPError as e:
+        if e.code == 403 and gate.owns(url):
+            raise ModsError("Ключ доступа не подходит или отозван.") from None
+        raise ModsError(f"Сеть: {e}") from None
     except (urllib.error.URLError, OSError) as e:
         raise ModsError(f"Сеть: {e}") from None
     if hashlib.sha256(dest.read_bytes()).hexdigest() != sha256.lower():

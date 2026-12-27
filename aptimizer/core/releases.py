@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
+from . import gate
 from .config import data_dir
 
 TTL = 600          # секунд: повторные открытия страниц мода не тратят лимит
@@ -25,7 +26,8 @@ def _open(url: str, timeout: int = 20):
 
 
 def _cache_file(repo: str):
-    return data_dir() / f"release_{repo.replace('/', '_')}.json"
+    via = "gate_" if gate.covers(repo) else ""      # старый кэш хранит ссылки на GitHub
+    return data_dir() / f"release_{via}{repo.replace('/', '_')}.json"
 
 
 def expire() -> None:
@@ -96,6 +98,19 @@ def latest(repo: str) -> dict:
     hit = _cached(repo)
     if hit and time.time() - hit[0] < TTL:
         return hit[1]
+    if gate.covers(repo):               # закрытый репозиторий: только через сервер, страниц GitHub нет
+        try:
+            with _open(f"{gate.URL}/v1/{gate.MODS[repo]}/latest") as r:
+                data = json.loads(r.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError):
+            if hit:
+                return hit[1]
+            raise
+        try:
+            _cache_file(repo).write_text(json.dumps({"time": time.time(), "release": data}), "utf-8")
+        except OSError:
+            pass
+        return data
     try:
         data = _from_api(repo)
     except (urllib.error.URLError, OSError, ValueError) as api_error:

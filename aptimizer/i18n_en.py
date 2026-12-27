@@ -1357,3 +1357,12 @@ EN.update({
     'Максимум графики. DLSS Quality: нужна видеокарта NVIDIA RTX. Нагрузка и расход видеопамяти большие.': 'Maximum graphics. DLSS Quality: needs an NVIDIA RTX card. Heavy load and video memory use.',
 })
 
+
+EN.update({
+    'Нужен ключ доступа к модам: введите его на странице мода.': 'A mod access key is required: enter it on the mod page.',
+    'Ключ доступа не подходит или отозван.': 'The access key is wrong or has been revoked.',
+    'Ключ доступа к модам': 'Mod access key',
+    'Сохранить ключ': 'Save key',
+    'Ключ сохранён.': 'Key saved.',
+    'Ключ удалён.': 'Key removed.',
+})
