@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation
 
 from . import __version__
-from .core import cinecam, lights, mymods, updater
+from .core import cinecam, lights, mymods, pixel, updater
 from .ui_common import *  # noqa: F403
 
 EVERY = 60 * 60 * 1000
@@ -45,6 +45,12 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
                 if old and new and old != new:
                     found.append((key, names.get(key, key), old, new, key))
 
+    def pixel_phone():
+        if pixel.installed(user):
+            old, new = pixel.version(user), pixel.latest().version
+            if old and new and old != new:
+                found.append(("pixel", "Google Pixel 11 Pro", old, new, "pixel"))
+
     def camera():
         if cinecam.installed(user):
             old, new = cinecam.version(user), cinecam.bundled_version()
@@ -56,7 +62,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
         if release:
             found.append(("updates", "Aptimizer", __version__, release.version, "app"))
 
-    for source in (app, phones, garlands, camera):
+    for source in (app, phones, pixel_phone, garlands, camera):
         attempt(source)
     return found
 

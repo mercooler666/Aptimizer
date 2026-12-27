@@ -10,7 +10,7 @@ from .core.modmanager import TARGETS, ModError, ModManager
 from .ui_common import *  # noqa: F403
 
 # мои моды по имени папки: пометка о проверке целостности (IC)
-APACHE_FOLDERS = {"iphone_duo_fold_dcs", "f15c_apache_iphone", "f15clights", "c130jlights", "sonicboom3d"}
+APACHE_FOLDERS = {"iphone_duo_fold_dcs", "f15c_apache_iphone", "f15clights", "c130jlights", "sonicboom3d", "google_pixel_11_pro_dcs"}
 IC_MARKS = {"iPhone_Duo_Fold_DCS": "IC: низкий риск", "F15CLights": "IC: может не пройти", "C130JLights": "IC: может не пройти"}
 
 

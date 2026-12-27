@@ -19,6 +19,10 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.17
+
+- **Pixel phone** for the MiG-29 Fulcrum in Apache mods: an upright phone with a home screen and a selfie camera. Downloaded with the mods access key; not flown yet.
+
 ## New in 0.9.15
 
 - New **Optimization** app: DCS priority, background programs to the back (to efficiency cores where the processor has them), closing and reopening programs around a flight, a temporary monitor mode. Everything is put back after DCS.

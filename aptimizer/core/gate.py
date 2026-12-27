@@ -12,7 +12,8 @@ from . import secret
 from .config import data_dir
 
 URL = "https://mods-gate.mercooler666.workers.dev"
-MODS = {"mercooler666/iPhone-Duo-Fold-for-DCS": "iphone", "mercooler666/ChristmasLights-for-DCS": "lights"}
+MODS = {"mercooler666/iPhone-Duo-Fold-for-DCS": "iphone", "mercooler666/ChristmasLights-for-DCS": "lights",
+        "mercooler666/Pixel-Phone-for-DCS": "pixel"}
 KEY_HEADER = "X-Mods-Key"
 NO_KEY = "Нужен ключ доступа к модам: введите его на странице мода."
 

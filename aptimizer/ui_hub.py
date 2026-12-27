@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout
 
-from .core import cinecam, hangar, lights, mymods, smoke, sonicboom
+from .core import cinecam, hangar, lights, mymods, pixel, smoke, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -19,6 +19,7 @@ APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено
         ("liveries", "livery", "Ливреи", "Копирование и перенос"))
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),
+        ("pixel", "pixel", "Google Pixel 11 Pro"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
         ("lights_m2000", "bulb", "Гирлянда M-2000C"),
         ("cinecam", "video", "Кинокамера"), ("emptyhangar", "vr", "Пустой ангар"),
@@ -65,6 +66,8 @@ def installed(cfg: Config, key: str) -> bool:
         return sonicboom.installed(cfg.user)
     if key == "cinecam":
         return cinecam.installed(cfg.user)
+    if key == "pixel":
+        return bool(pixel.installed(cfg.user))
     if key.startswith("lights"):
         return key in lights.installed(cfg.user)
     return _KEYS[key] in mymods.installed(cfg.user)
@@ -75,6 +78,8 @@ def version(cfg: Config, key: str) -> str:
         return cinecam.version(cfg.user)
     if key == "sonicboom":
         return sonicboom.version(cfg.user)
+    if key == "pixel":
+        return pixel.version(cfg.user)
     if key.startswith("lights"):
         return lights.version(cfg.user, key)
     return mymods.version(cfg.user) if key in _KEYS else ""
@@ -90,6 +95,8 @@ def apply(cfg: Config, key: str, on: bool) -> None:
         smoke.install(game, smoke.load(), backup_dir("settings") / "smoke") if on else smoke.remove(game)
     elif key == "sonicboom":
         (sonicboom.install if on else sonicboom.remove)(user, backup_dir("settings") / "sonicboom")
+    elif key == "pixel":
+        pixel.install(user, "pixel", pixel.latest()) if on else pixel.remove(user)
     elif key == "cinecam":
         cinecam.install(user, cinecam.load(), backups) if on else cinecam.remove(user, backups)
     elif key.startswith("lights"):

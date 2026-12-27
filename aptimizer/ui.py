@@ -994,7 +994,7 @@ FOLDERS = {
     "mods": ("Моды", (("modsaved", "mods", "Saved Games", ""), ("modlib", "mods", "Библиотека", ""),
                       ("apache", "mods", "Apache mods", ""), ("liveries", "livery", "Ливреи", ""))),
     "apmods": ("Apache mods", (("apache_back", "mods", "← Apache mods", ""), ("phone_f15", "phone", "iPhone F-15", ""),
-                               ("phone_mig29", "phone", "MiG-29", ""), ("lights_f15", "bulb", "Гирлянда F-15", ""),
+                               ("phone_mig29", "phone", "MiG-29", ""), ("pixel", "phone", "Pixel 11", ""), ("lights_f15", "bulb", "Гирлянда F-15", ""),
                                ("lights_c130", "bulb", "Гирлянда C-130", ""), ("lights_m2000", "bulb", "Mirage 2000", ""), ("cinecam", "camera", "Камера", ""),
                                ("emptyhangar", "hangar", "VR-меню", ""), ("smoke", "clean", "Дым", ""),
                                ("sonicboom", "game", "SonicBoom3D", ""))),
@@ -1021,7 +1021,7 @@ GROUPS = (
                     ("clean:tracks", "replay", "Повторы", "Отметит только повторы"), ("clean:" + SHADERS, "spark", "Шейдеры", "Отметит только шейдеры"))),
     ("Моды", 3, (("modsaved", "saved", "Saved Games", "Установленные моды"), ("modlib", "library", "Библиотека", "Включение и выключение"),
                  ("apache", "apache", "Apache mods", "Мои моды"), ("liveries", "livery", "Ливреи", "Копирование и перенос"),
-                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"),
+                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"),
                  ("lights_f15", "bulb", "Гирлянды", "IC: может не пройти"), ("cinecam", "video", "Камера", "Пролёты и кривые"),
                  ("emptyhangar", "vr", "VR-меню", "Меню в VR без ангара"))),
     ("Ангар", 2, (("controls", "gamepad", "Управление", "Экспорт и импорт биндов"), ("presets", "sliders", "Пресеты", "Настройки графики"),
@@ -1090,7 +1090,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"),
+        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "pixel": MyModPage(self.cfg, "pixel"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),

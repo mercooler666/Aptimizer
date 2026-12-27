@@ -15,7 +15,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen,
 from .core.config import data_dir
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-SHOTS = {"phone_f15": "phone_1.jpg", "phone_mig29": "phone_4.jpg", "lights_f15": "lights_f15.jpg",
+SHOTS = {"phone_f15": "phone_1.jpg", "phone_mig29": "phone_4.jpg", "pixel": "pixel_1.jpg", "lights_f15": "lights_f15.jpg",
          "lights_c130": "lights_c130.jpg", "lights_m2000": "lights_m2000.jpg"}
 # картинка из репозитория автора: показываем, в приложение не кладём
 SONICBOOM_URL = "https://raw.githubusercontent.com/KanaiCasual/SonicBoom3D/main/images/title-f16c-cone-part-gone.jpg"
@@ -102,5 +102,5 @@ def local(key: str) -> tuple[QPixmap, str]:
     if key in SHOTS:
         pm = QPixmap(str(ASSETS / SHOTS[key]))
         if not pm.isNull():
-            return pm, ""
+            return pm, "рендер" if key == "pixel" else ""
     return _art(key), "иллюстрация"

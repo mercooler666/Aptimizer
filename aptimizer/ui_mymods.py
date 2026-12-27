@@ -4,7 +4,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import gate, lights, mymods, releases
+from .core import gate, lights, mymods, pixel, releases
 from .core.config import backup_dir
 from .logo import ASSETS
 from PySide6.QtCore import QRectF, QSize
@@ -50,8 +50,18 @@ M2000_LIGHTS = (
     "На серверах с проверкой целостности может не работать. Другие игроки видят огни, только если мод стоит и у них.",
     "В полёте пока не проверено.",
 )
+PIXEL = (
+    "Цельный вертикальный телефон слева от iPhone 18 Pro Max. Только MiG-29 Fulcrum, держателя нет.",
+    "Главный экран: время, дата, обои и значки приложений.",
+    "Камера: картинка из зеркала кабины, спуск и переворот. Включите зеркала в настройках DCS и центральное зеркало в кабине. В полёте пока не проверено.",
+    "Спуск сохраняет весь вид игры в Saved Games\\DCS\\ScreenShots.",
+    "Остальные приложения появятся в следующих обновлениях.",
+    "Картинки здесь — рендер экрана, не снимки из игры.",
+)
 # ключ мода -> (название, подпись, картинки, пункты)
 PAGES = {
+    "pixel": ("Google Pixel 11 Pro — MiG-29A", "Телефон с селфи-камерой. Левый клик по экрану, полоска внизу — домой.",
+              ("pixel_1.jpg", "pixel_2.jpg"), PIXEL),
     "f15": ("iPhone Duo — F-15C", "Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.",
             PHONE_SHOTS, (*FEATURES, "CALL TOWER на F-15C не проверен.")),
     "mig29": ("iPhone Duo — MiG-29A Fulcrum (FF)", "Складной iPhone в кабине MiG-29A Fulcrum (Full Fidelity). Правый клик или Ctrl+Shift+F — разложить.",
@@ -66,7 +76,7 @@ PAGES = {
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
 IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
 IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
-IC = {"f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH}
+IC = {"pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH}
 
 
 class Picture(QWidget):
@@ -107,7 +117,7 @@ class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
         self.cfg, self.key = cfg, key
-        self.api = lights if key in lights.MODS else mymods
+        self.api = lights if key in lights.MODS else pixel if key in pixel.MODS else mymods
         self.latest: mymods.Latest | None = None
         self.busy = False
         title, sub, images, features = PAGES[key]
@@ -260,6 +270,10 @@ class MyModPage(QWidget):
                     path=user / "Mods" / "tech" / lights.MODS[self.key].folder)):
                 game = self.cfg.game
                 self._run(lambda: lights.install(user, game, self.key, rel, backups), "Мод установлен.")
+            return
+        if self.api is pixel:
+            if ask(self, tr("Мод будет установлен в {path}, хук снимков — в Scripts\\Hooks. Продолжить?").format(path=user / pixel.PREFIX)):
+                self._run(lambda: pixel.install(user, self.key, rel), "Мод установлен.")
             return
         legacy = self.key == "f15" and mymods.has_legacy(user)
         text = tr("Мод будет установлен в {path}. В Scripts\\Export.lua может добавиться одна строка (копия файла сохраняется). Продолжить?").format(

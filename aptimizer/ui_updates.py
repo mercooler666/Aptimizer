@@ -11,7 +11,7 @@ from .ui_common import *  # noqa: F403
 
 def install(cfg: Config, target: str) -> None:
     """Обновляет один пункт из списка. Выполняется в фоне."""
-    if target.startswith(("phone_", "lights", "cinecam")):
+    if target.startswith(("phone_", "pixel", "lights", "cinecam")):
         ui_hub.apply(cfg, target, True)
 
 
