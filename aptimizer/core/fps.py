@@ -130,15 +130,20 @@ def apply(user: Path, values: dict[str, str]) -> int:
     return len(values)
 
 
-def undo(user: Path) -> int:
-    """Возвращает только изменённые здесь ключи; остальное в options.lua не трогается."""
-    old = saved_undo()
+def undo(user: Path, keys=None) -> int:
+    """Возвращает изменённые здесь ключи (keys — только эти); остальное в options.lua не трогается."""
+    saved = saved_undo()
+    old = {k: v for k, v in saved.items() if keys is None or k in keys}
     if not old:
         return 0
     if cleaner.dcs_running():
         raise RuntimeError("Закройте DCS: при выходе игра перезапишет настройки.")
     presets.write_values(user, {("graphics", k): v for k, v in old.items()})
-    undo_file().unlink(missing_ok=True)
+    rest = {k: v for k, v in saved.items() if k not in old}
+    if rest:
+        undo_file().write_text(json.dumps(rest), "utf-8")
+    else:
+        undo_file().unlink(missing_ok=True)
     return len(old)
 
 

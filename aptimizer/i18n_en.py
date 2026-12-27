@@ -1345,3 +1345,10 @@ EN.update({
     'Закройте DCS: при выходе игра перезапишет настройки.': 'Close DCS first: the game overwrites the settings when it exits.',
 })
 
+EN.update({
+    'Для игры на мониторе: лимит ': 'For monitor flying: limit ',
+    'Не отмечено: надписи в кабине и экраны планшетов могут стать хуже читаемы.': 'Unticked: cockpit labels and tablet screens may become harder to read.',
+    'Не отмечено: меняет то, что видно вдали в полёте.': 'Unticked: it changes what you can see far away in flight.',
+    'Подключено больше одного раза (работает повторно): ': 'Loaded more than once (runs again): ',
+})
+

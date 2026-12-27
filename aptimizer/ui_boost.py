@@ -29,6 +29,8 @@ class BoostPage(QWidget):
              ("mode", "vr", "Режим монитора"), ("windows", "gear", "Windows"), ("scripts", "library", "Скрипты и моды"),
              ("dlss", "chip", "DLSS"), ("presets", "saved", "Пресеты"), ("monitor", "brain", "Мониторинг"))
     LINKS = {"dlss", "presets", "monitor"}
+    CAREFUL = {"textures": "Не отмечено: надписи в кабине и экраны планшетов могут стать хуже читаемы.",
+               "visibRange": "Не отмечено: меняет то, что видно вдали в полёте."}
     COLUMNS = 4
 
     def __init__(self, cfg: Config):
@@ -78,6 +80,15 @@ class BoostPage(QWidget):
         self.stack.addWidget(sub)
         self.sampler_gpu = monitor.Gpu()
         self.timer = QTimer(self, interval=2000, timeout=self.live)
+
+    def hideEvent(self, e):
+        self.timer.stop()                        # ушли из раздела через Dock — не опрашивать видеокарту
+        super().hideEvent(e)
+
+    def showEvent(self, e):
+        if self.section == "limit":
+            self.timer.start()
+        super().showEvent(e)
 
     # ---------- построение ----------
     def add(self, w):
@@ -262,14 +273,16 @@ class BoostPage(QWidget):
         items = []
         if hz and cap < hz <= 300:
             v.addWidget(label(tr("Лимит ниже частоты монитора: игре не даётся показать больше {n} кадров.").format(n=cap), None, True))
-            items.append((tr("Поставить лимит ") + str(hz), lambda: self.write({"maxFPS": str(hz)}), True))
+            vr = now.get("VR.enable") == "true"
+            items.append((tr("Для игры на мониторе: лимит " if vr else "Поставить лимит ") + str(hz),
+                          lambda: self.write({"maxFPS": str(hz)}), not vr))
         if sync:
             v.addWidget(label("VSync держит кадры под частоту монитора: при просадке они могут падать ступенями. "
                               "Без него возможны разрывы картинки.", "muted", True))
             items.append(("Выключить VSync", lambda: self.write({"sync": "false"})))
         elif "sync" in now:
             items.append(("Включить VSync", lambda: self.write({"sync": "true"})))
-        self.buttons(v, *items, ("Вернуть как было", self.roll_back))
+        self.buttons(v, *items, ("Вернуть как было", lambda: self.roll_back(("maxFPS", "sync"))))
 
     def graphics_card(self):
         v = self.card("Графика", "Только то, что у вас сейчас выше пресета «низкие» самой игры. Отметьте, что менять. "
@@ -284,11 +297,13 @@ class BoostPage(QWidget):
                 v.addWidget(label(title, "muted"))
             for f in group:
                 cb = QCheckBox(f"{tr(f['title'])}:  {f['now_name']} → {f['new_name']}")
-                cb.setChecked(True)
+                cb.setChecked(f["key"] not in self.CAREFUL)
                 v.addWidget(cb)
+                if f["key"] in self.CAREFUL:
+                    v.addWidget(label(self.CAREFUL[f["key"]], "muted", True))
                 self.picks.append((cb, f))
         items = [("Применить отмеченное", self.apply_picks, True)] if found else []
-        self.buttons(v, *items, ("Вернуть как было", self.roll_back))
+        self.buttons(v, *items, ("Вернуть как было", lambda: self.roll_back(tuple(fps.ITEMS))))
 
     def limit_card(self):
         v = self.card("Что ограничивает FPS", "Откройте эту страницу во время полёта (Alt+Tab) и посмотрите на загрузку видеокарты.")
@@ -328,6 +343,9 @@ class BoostPage(QWidget):
         hooks, exports = fps.scripts(self.cfg.user)
         v.addWidget(label(tr("Хуки (Scripts/Hooks): ") + (", ".join(hooks) or tr("ничего")), None, True))
         v.addWidget(label(tr("Подключены в Export.lua: ") + (", ".join(exports) or tr("ничего")), None, True))
+        twice = sorted({n for n in exports if exports.count(n) > 1})
+        if twice:
+            v.addWidget(label(tr("Подключено больше одного раза (работает повторно): ") + ", ".join(twice), None, True))
         self.buttons(v, ("Библиотека модов", lambda: self.opened.emit("modlib")))
 
     # ---------- настройки игры ----------
@@ -346,9 +364,9 @@ class BoostPage(QWidget):
                 f"• {tr(f['title'])}: {f['now_name']} → {f['new_name']}" for f in chosen)):
             self.write({f["key"]: f["new"] for f in chosen})
 
-    def roll_back(self):
+    def roll_back(self, keys):
         try:
-            n = fps.undo(self.cfg.user)
+            n = fps.undo(self.cfg.user, keys)
         except (RuntimeError, OSError, ValueError) as e:
             warn(self, str(e))
             return
