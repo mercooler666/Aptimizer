@@ -336,7 +336,7 @@ class SettingsPage(QWidget):
         self.weather_box.toggled.connect(lambda on: (setattr(cfg, "weather_widget", on), cfg.save(), self.extras.emit()))
         v.addWidget(self.weather_box)
         v.addWidget(label("Город определяется по вашему IP-адресу: для этого он уходит на ipwho.is, а прогноз берётся с open-meteo.com.", "muted", True))
-        auto = QCheckBox("Обновлять Aptimizer при запуске")
+        auto = QCheckBox("Обновлять Aptimizer и моды при запуске")
         auto.setChecked(cfg.auto_update)
         auto.toggled.connect(lambda on: (setattr(cfg, "auto_update", on), cfg.save()))
         v.addWidget(auto)
@@ -1416,6 +1416,7 @@ class MainWindow(QWidget):
             if found is not None:
                 self.pages["updates"].set_found(found)
                 self.toast.announce(found)
+                self.pages["updates"].auto(found)
         run_async(lambda: check_updates(self.cfg), done)
 
     def go(self, key, source=None):

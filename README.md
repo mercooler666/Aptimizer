@@ -19,6 +19,11 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.18
+
+- **Mods update themselves** when Aptimizer starts (only installed ones, only to a newer version, not while DCS runs). Turn it off with the update checkbox in Settings.
+- The Updates app installs a new Aptimizer itself instead of opening the download page.
+
 ## New in 0.9.17
 
 - **Pixel phone** for the MiG-29 Fulcrum in Apache mods: an upright phone with a home screen and a selfie camera. Downloaded with the mods access key; not flown yet.

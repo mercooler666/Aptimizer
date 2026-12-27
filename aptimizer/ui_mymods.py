@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from .core import gate, lights, mymods, pixel, releases
+from .core import updater
 from .core.config import backup_dir
 from .logo import ASSETS
 from PySide6.QtCore import QRectF, QSize
@@ -245,7 +246,7 @@ class MyModPage(QWidget):
         if not have:
             self.go.setText(tr("Установить"))
         else:
-            self.go.setText(tr("Обновить мод") if new and new != ver else tr("Переустановить"))
+            self.go.setText(tr("Обновить мод") if new and updater.vkey(new) > updater.vkey(ver) else tr("Переустановить"))
         self.go.setEnabled(not self.busy and bool(user) and bool(new))
         self.delete.setEnabled(not self.busy and have)
 

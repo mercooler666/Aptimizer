@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from . import ui_hub, updates
-from .core import releases, updater
+from .core import cleaner, releases, updater
 from .ui_common import *  # noqa: F403
 
 
@@ -92,32 +92,45 @@ class UpdatesPage(QWidget):
             return updates.check(self.cfg)
         run_async(work, done)
 
-    def run(self, items):
+    def auto(self, found):
+        """При запуске: установленные моды обновляются сами. Сначала программа — после её перезапуска очередь модов."""
+        if not self.cfg.auto_update or cleaner.dcs_running():
+            return
+        if any(f[4] == "app" and f[3] != self.cfg.update_tried for f in found) and updater.can_self_update():
+            return
+        self.run([f for f in found if f[4] != "app" and self.cfg.mods_tried.get(f[4]) != f[3]], quiet=True)
+
+    def run(self, items, quiet=False):
         if self.busy or not items:
             return
-        if items[0][4] == "app":                        # программу скачивают со страницы релиза
-            QDesktopServices.openUrl(QUrl(updater.RELEASES_URL))
+        if items[0][4] == "app":                        # программа обновляется сама, без страницы GitHub
+            self.window().updates.install()
             return
         self.busy = True
         self.render(tr("Обновляю… не запускайте DCS."))
 
         def work():
-            errors = []
-            for _page, name, _have, _new, target in items:
+            errors, updated = [], {}
+            for _page, name, _have, new, target in items:
                 try:
                     install(self.cfg, target)
+                    updated[target] = new
                 except Exception as e:  # noqa: BLE001 — один неудачный мод не должен останавливать остальные
                     errors.append(f"{tr(name)}: {tr(str(e).splitlines()[0] if str(e) else type(e).__name__)}")
-            return errors, updates.check(self.cfg)
+            return errors, updated, updates.check(self.cfg)
 
         def done(result, error):
             self.busy = False
             if error is not None:
                 self.render(str(error))
                 return
-            errors, found = result
+            errors, updated, found = result
+            self.cfg.mods_tried.update(updated)
+            self.cfg.save()
             self.set_found(found)
-            if errors:
+            if errors and quiet:                        # без всплывающих окон: причина видна в разделе
+                self.note.setText("\n".join(errors))
+            elif errors:
                 warn(self, "\n".join(errors))
         run_async(work, done)
 

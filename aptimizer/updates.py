@@ -31,7 +31,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
             new = mymods.latest().version
             for key in have:
                 old = mymods.version(user, key)
-                if old and new and old != new:
+                if old and new and updater.vkey(new) > updater.vkey(old):
                     name = "iPhone Duo — F-15C" if key == "f15" else "iPhone Duo — MiG-29A"
                     found.append(("phone_" + key, name, old, new, "phone_" + key))
 
@@ -42,19 +42,19 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
             names = {"lights_f15": "Гирлянда F-15C", "lights_c130": "Гирлянда C-130J", "lights_m2000": "Гирлянда M-2000C"}
             for key in have:
                 old = lights.version(user, key)
-                if old and new and old != new:
+                if old and new and updater.vkey(new) > updater.vkey(old):
                     found.append((key, names.get(key, key), old, new, key))
 
     def pixel_phone():
         if pixel.installed(user):
             old, new = pixel.version(user), pixel.latest().version
-            if old and new and old != new:
+            if old and new and updater.vkey(new) > updater.vkey(old):
                 found.append(("pixel", "Google Pixel 11 Pro", old, new, "pixel"))
 
     def camera():
         if cinecam.installed(user):
             old, new = cinecam.version(user), cinecam.bundled_version()
-            if old and new and old != new:
+            if old and new and updater.vkey(new) > updater.vkey(old):
                 found.append(("cinecam", "Кинокамера", old, new, "cinecam"))
 
     def app():
