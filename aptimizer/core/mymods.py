@@ -156,6 +156,9 @@ def _recycle(folder: Path) -> None:
     folder.rmdir()
 
 
+CALL_EXPORT = "iPhoneCallExport.lua"        # звонок при облучении: общий для обоих самолётов, у iPad такого нет
+
+
 def _shared_with_ipad(user: Path, name: str) -> bool:
     return name.startswith("MiG29Tablet") and (user / IPAD).is_dir()
 
@@ -223,6 +226,8 @@ def install(user: Path, key: str, rel: Latest, backups: Path, replace_legacy: bo
             shutil.copy2(icon, dest)
     for k in targets:
         _add_export(user, MODS[k].export, backup)
+    if (user / "Scripts" / CALL_EXPORT).is_file():
+        _add_export(user, CALL_EXPORT, backup)
     if key == "f15" and has_legacy(user):
         old, new = user / LEGACY / "scrn", user / FOLDER / "scrn"
         for f in old.rglob("*") if old.is_dir() else ():
@@ -248,12 +253,12 @@ def remove(user: Path, key: str, backups: Path) -> None:
     else:
         if (user / FOLDER).is_dir():
             _recycle(user / FOLDER)
-        scripts += ["Hooks/F15PhoneKeys.lua", "Hooks/MiG29TabletHook.lua"]
+        scripts += ["Hooks/F15PhoneKeys.lua", "Hooks/MiG29TabletHook.lua", CALL_EXPORT]
     for name in scripts:
         path = user / "Scripts" / name
         if _shared_with_ipad(user, path.name):
             continue
         backup.keep(path)
         path.unlink(missing_ok=True)
-        if name == mod.export:
+        if name in (mod.export, CALL_EXPORT):
             _remove_export(user, name, backup)

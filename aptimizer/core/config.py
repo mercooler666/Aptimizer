@@ -73,7 +73,8 @@ class Config:
     theme: str = "dark"     # dark — тактильная, light — монохромная
     auto_update: bool = True   # ставить новые версии при запуске
     update_tried: str = ""      # версию, которую уже пробовали ставить сами, не пробуем снова (без зацикливания)
-    menu_hidden: bool = True   # боковое меню скрыто (включается в настройках)
+    menu_enabled: bool = False   # боковое меню и его кнопка есть только после галочки в настройках
+    menu_hidden: bool = True   # включённое меню свёрнуто кнопкой или Ctrl+B
     menu_v: int = 0         # 1 — у прежних настроек меню уже спрятано по новому умолчанию
     home_order: dict = field(default_factory=dict)   # {"items": значки и папки главной}
     wallpaper: str = ""                             # обои главной: "" — самолёт

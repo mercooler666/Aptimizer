@@ -322,8 +322,9 @@ class SettingsPage(QWidget):
         self.store = self._path_row(v, "Хранилище модов и ливрей (внутри как Saved Games\\DCS)", "storage_dir", [])
         self.src_g = self._path_row(v, "Источник модов для CoreMods (папка игры)", "src_game", [])
         self.menu_box = QCheckBox("Боковое меню (Ctrl+B)")
-        self.menu_box.setChecked(not cfg.menu_hidden)
-        self.menu_box.toggled.connect(lambda on: (setattr(cfg, "menu_hidden", not on), cfg.save(), self.extras.emit()))
+        self.menu_box.setChecked(cfg.menu_enabled)
+        self.menu_box.toggled.connect(lambda on: (setattr(cfg, "menu_enabled", on), setattr(cfg, "menu_hidden", not on),
+                                                  cfg.save(), self.extras.emit()))
         v.addWidget(self.menu_box)
         winter = QCheckBox("Зимний режим: снежинки и сугробы")
         winter.setChecked(cfg.winter)
@@ -1098,7 +1099,7 @@ class MainWindow(QWidget):
         root.setSpacing(16)
         outer.addLayout(root, 1)
         root.addWidget(self._sidebar())
-        self.side.setVisible(not self.cfg.menu_hidden)
+        self.side.setVisible(self.cfg.menu_enabled and not self.cfg.menu_hidden)
         right = QVBoxLayout()
         right.setSpacing(12)
         right.addLayout(self._top_bar())
@@ -1189,6 +1190,7 @@ class MainWindow(QWidget):
         self.menu_btn.setIcon(theme.icon("menu"))
         self.menu_btn.clicked.connect(self.toggle_menu)
         h.addWidget(self.menu_btn)
+        self.menu_btn.setVisible(self.cfg.menu_enabled)      # скрытая кнопка не ловит и Ctrl+B
         self.tabs = {}
         self.tab_bars = {}
         short = {"trouble": "Проблемы", "ai": "Анализ", "monitor": "Монитор", "ic": "IC", "repair": "Ремонт", "chat": "Чат"}
@@ -1256,7 +1258,8 @@ class MainWindow(QWidget):
         self.raise_overlays()
 
     def apply_extras(self):
-        self.side.setVisible(not self.cfg.menu_hidden)
+        self.menu_btn.setVisible(self.cfg.menu_enabled)
+        self.side.setVisible(self.cfg.menu_enabled and not self.cfg.menu_hidden)
         self.winter.set_on(self.cfg.winter)
         self.widgets.set_weather(self.cfg.weather_widget)
         self.raise_overlays()
@@ -1310,13 +1313,14 @@ class MainWindow(QWidget):
         super().mouseMoveEvent(e)
 
     def toggle_menu(self):
+        if not self.cfg.menu_enabled:
+            return
         self.cfg.menu_hidden = not self.cfg.menu_hidden
         self.cfg.save()
         self.transition.stop()
         self.side.setVisible(not self.cfg.menu_hidden)
         self.layout().activate()
         self.update()
-        self.pages["settings"].menu_box.setChecked(not self.cfg.menu_hidden)
 
     def set_dark(self):
         self.set_theme("dark")

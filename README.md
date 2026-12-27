@@ -19,6 +19,11 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.14
+
+- The side menu and its button appear only after you tick **Side menu** in Settings.
+- iPhone Duo 2.7.x: the script of the incoming-call screen is connected to DCS on install and removed with the mod.
+
 ## New in 0.9.12
 
 - **No side menu by default:** turn it on in Settings or with Ctrl+B.
