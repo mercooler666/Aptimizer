@@ -19,6 +19,11 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.15
+
+- New **Optimization** app: DCS priority, background programs to the back (to efficiency cores where the processor has them), closing and reopening programs around a flight, a temporary monitor mode. Everything is put back after DCS.
+- Engine optimizations come from [DCS Control](https://github.com/NIGos/dcs-control) by NIGos (GPL-3.0), a separate program: Aptimizer finds and opens it and contains none of its code.
+
 ## New in 0.9.14
 
 - The side menu and its button appear only after you tick **Side menu** in Settings.

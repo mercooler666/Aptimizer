@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QCheckBox as _QCheckBox
 from . import i18n, logo, theme
 from . import __version__
 from .core import releases, updater
-from .core import ai, cleaner, collect, controls, paths, secret, system, vrsoft
+from .core import ai, boost, cleaner, collect, controls, paths, secret, system, vrsoft
 from .core.cleaner import human
 from PySide6.QtCore import QEvent
 
@@ -25,6 +25,7 @@ from .shell import Home, Sidebar, Transition, paint_background, paint_panel, sna
 from .ui_common import *  # noqa: F403
 from .ui_dev import DevPage, ICPage
 from .ui_dlss import DlssPage
+from .ui_boost import BoostPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
 from .ui_updates import UpdatesPage
@@ -527,7 +528,7 @@ class GameModePage(QWidget):
         v.setContentsMargins(28, 24, 28, 24)
         v.setSpacing(14)
         v.addLayout(page_header("Игровой режим", "Приоритет DCS и закрытие лишних программ перед полётом."))
-        self.auto = QCheckBox("Автоматически ставить DCS высокий приоритет, когда игра запущена")
+        self.auto = QCheckBox("Автоматически ставить DCS приоритет, когда игра запущена")
         self.auto.setChecked(cfg.auto_priority)
         self.auto.toggled.connect(self.set_auto)
         v.addWidget(self.auto)
@@ -543,7 +544,7 @@ class GameModePage(QWidget):
         h.addWidget(pick)
         h.addWidget(kill)
         h.addStretch()
-        pr = QPushButton("Приоритет DCS: High")
+        pr = QPushButton("Применить приоритет DCS")
         pr.clicked.connect(self.priority)
         go = QPushButton("Запустить DCS")
         go.setObjectName("primary")
@@ -557,6 +558,9 @@ class GameModePage(QWidget):
         self.cfg.save()
 
     def reload(self):
+        self.auto.blockSignals(True)                 # галочку могли поменять в «Оптимизации»
+        self.auto.setChecked(self.cfg.auto_priority)
+        self.auto.blockSignals(False)
         clear_layout(self.lay)
         if not self.cfg.kill_list:
             self.lay.insertWidget(0, label("Список пуст. Нажмите «Выбрать программы» — покажу запущенные процессы.", "muted", True))
@@ -601,8 +605,8 @@ class GameModePage(QWidget):
         info(self, f"Закрыто процессов: {n}." + (("\nНе закрылись: " + ", ".join(failed)) if failed else ""))
 
     def priority(self):
-        n = system.set_dcs_priority("high")
-        info(self, "Приоритет High установлен." if n else "DCS не запущен.")
+        n = system.set_dcs_priority(self.cfg.dcs_priority)
+        info(self, "Приоритет установлен." if n else "DCS не запущен.")
 
     def launch(self):
         if cleaner.dcs_running():
@@ -611,7 +615,7 @@ class GameModePage(QWidget):
         if self.cfg.kill_list and ask(self, "Закрыть фоновые программы из списка перед запуском?"):
             system.close_processes(self.cfg.kill_list)
         try:
-            system.launch_dcs(self.cfg.game, high=True)
+            system.launch_dcs(self.cfg.game, high=self.cfg.dcs_priority == "high")
         except (OSError, FileNotFoundError) as e:
             warn(self, str(e))
 
@@ -998,6 +1002,7 @@ FOLDERS = {
                         ("presets", "presets", "Пресеты", "Настройки графики"),
                         ("dlss", "dlss", "DLSS", "Версии DLL и пресет"),
                         ("game", "game", "Игровой режим", "Приоритет и фоновые программы"),
+                        ("boost", "game", "Оптимизация", "Движок, ядра, видеопамять"),
                         ("dev", "controls", "DevDCS", "Камеры из View.lua"),
                         ("reshade", "game", "ReShade", ""))),
     "doctor": ("Диагностика", (("trouble", "trouble", "Поиск проблем", "FPS, вылеты, VR"),
@@ -1021,6 +1026,7 @@ GROUPS = (
                  ("emptyhangar", "vr", "VR-меню", "Меню в VR без ангара"))),
     ("Ангар", 2, (("controls", "gamepad", "Управление", "Экспорт и импорт биндов"), ("presets", "sliders", "Пресеты", "Настройки графики"),
                   ("dlss", "chip", "DLSS", "Версии DLL и пресет"), ("game", "bolt", "Игровой режим", "Приоритет и фоновые программы"),
+                  ("boost", "spark", "Оптимизация", "Движок, ядра, видеопамять"),
                   ("dev", "dev", "DevDCS", "Камеры из View.lua"),
                   ("reshade", "reshade", "ReShade", ""))),
     ("Диагностика", 2, (("trouble", "trouble", "Поиск проблем", "FPS, вылеты, VR"), ("diag", "pulse", "Система", "VR-софт, Windows, железо"),
@@ -1081,12 +1087,13 @@ class MainWindow(QWidget):
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
                       "controls": ControlsPage(self.cfg),
-                      "presets": PresetsPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
+                      "presets": PresetsPage(self.cfg), "boost": BoostPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
                       "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg)}
         self.pages["mods"].opened.connect(self.go)
         self.pages["updates"].opened.connect(self.go)
         self.pages["chat"].opened.connect(self.go)
         self.pages["apache"].opened.connect(self.go)
+        self.pages["boost"].opened.connect(self.go)
         self.pages["settings"].changed.connect(self.reload_all)
         self.pages["settings"].look.connect(self.update)
         self.pages["settings"].language.connect(self.set_language)
@@ -1374,8 +1381,13 @@ class MainWindow(QWidget):
 
     def poll(self):
         r = bool(cleaner.dcs_running())
-        if r and self.cfg.auto_priority and system.dcs_priority_is_high() is False:
-            system.set_dcs_priority("high")
+        level = self.cfg.dcs_priority if self.cfg.dcs_priority in ("normal", "above", "high") else "high"
+        if r and self.cfg.auto_priority and system.dcs_priority_differs(level):
+            system.set_dcs_priority(level)
+        try:
+            boost.tick(self.cfg, r)                  # фоновые программы и монитор на время полёта
+        except OSError:
+            pass
         self.dcs.setText(("● DCS запущен" if r else "○ DCS закрыт"))
         self.dcs.setStyleSheet(f"color: {theme.C['strong' if r else 'muted']};")
         self.home.calm = self.visitor.calm = r

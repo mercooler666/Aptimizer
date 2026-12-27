@@ -89,14 +89,16 @@ def set_dcs_priority(level: str = "high") -> int:
     return n
 
 
-def dcs_priority_is_high() -> bool | None:
+def dcs_priority_differs(level: str = "high") -> bool:
+    cls = {"high": psutil.HIGH_PRIORITY_CLASS, "above": psutil.ABOVE_NORMAL_PRIORITY_CLASS,
+           "normal": psutil.NORMAL_PRIORITY_CLASS}.get(level, psutil.HIGH_PRIORITY_CLASS)
     for p in psutil.process_iter(["name"]):
         if (p.info.get("name") or "").lower() == "dcs.exe":
             try:
-                return p.nice() == psutil.HIGH_PRIORITY_CLASS
+                return p.nice() != cls
             except psutil.Error:
-                return None
-    return None
+                return False
+    return False
 
 
 def launch_dcs(game_dir: Path | None, high: bool = True) -> Path:

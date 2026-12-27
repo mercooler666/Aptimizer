@@ -67,6 +67,15 @@ class Config:
     storage_dir: str = ""   # хранилище модов и ливрей, внутри как Saved Games\\DCS
     kill_list: list = field(default_factory=list)   # процессы, закрываемые в игровом режиме
     auto_priority: bool = True                      # ставить DCS высокий приоритет автоматически
+    dcs_priority: str = "high"      # какой именно: normal / above / high
+    boost_on: bool = False          # переносить фоновые программы с быстрых ядер на время полёта
+    boost_apps: list = field(default_factory=list)
+    boost_free: bool = False        # закрывать программы при запуске DCS
+    boost_close: list = field(default_factory=list)
+    boost_reopen: bool = False
+    boost_force: bool = False
+    boost_mode: str = ""            # режим монитора на время полёта: "1920x1080@60"
+    dcs_control_exe: str = ""       # DcsControl.exe, если это портативная копия
     src_user: str = ""      # откуда копировать моды для Mods (Saved Games)
     src_game: str = ""      # откуда копировать моды для CoreMods (папка игры)
     lang: str = "en"
