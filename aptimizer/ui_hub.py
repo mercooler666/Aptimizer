@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QMessageBox
 
-from .core import cinecam, gate, hangar, lights, liveries, mymods, pixel, smoke, sonicboom
+from .core import cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -20,6 +20,7 @@ APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),
         ("pixel", "pixel", "Google Pixel 11 Pro"),
+        ("rah66", "apache", "RAH-66 Comanche"),
         ("tbirds", "f15", "Thunderbirds 2027"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
         ("lights_m2000", "bulb", "Гирлянда M-2000C"),
@@ -71,6 +72,8 @@ def installed(cfg: Config, key: str) -> bool:
         return bool(liveries.installed(cfg.user))
     if key == "pixel":
         return bool(pixel.installed(cfg.user))
+    if key == "rah66":
+        return bool(rah66.installed(cfg.user))
     if key.startswith("lights"):
         return key in lights.installed(cfg.user)
     return _KEYS[key] in mymods.installed(cfg.user)
@@ -85,6 +88,8 @@ def version(cfg: Config, key: str) -> str:
         return liveries.version(cfg.user)
     if key == "pixel":
         return pixel.version(cfg.user)
+    if key == "rah66":
+        return rah66.version(cfg.user)
     if key.startswith("lights"):
         return lights.version(cfg.user, key)
     return mymods.version(cfg.user) if key in _KEYS else ""
@@ -104,6 +109,8 @@ def apply(cfg: Config, key: str, on: bool) -> None:
         liveries.install(user, key, liveries.latest()) if on else liveries.remove(user)
     elif key == "pixel":
         pixel.install(user, "pixel", pixel.latest()) if on else pixel.remove(user)
+    elif key == "rah66":
+        rah66.install(user, key, rah66.latest()) if on else rah66.remove(user)
     elif key == "cinecam":
         cinecam.install(user, cinecam.load(), backups) if on else cinecam.remove(user, backups)
     elif key.startswith("lights"):
@@ -262,6 +269,8 @@ class ApachePage(QWidget):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(12)
         for key, glyph, name in MINE:
+            if key == "rah66" and not gate.allows("premium"):    # карточку видят Premium и выше
+                continue
             have = installed(self.cfg, key)
             ver = version(self.cfg, key) if have else ""
             state = (tr("Установлен: v{v}").format(v=ver) if ver else tr("Установлен")) if have else tr("Не установлен")
@@ -269,11 +278,6 @@ class ApachePage(QWidget):
             card.box.toggled.connect(self.count)
             card.clicked.connect(lambda _=False, k=key, c=card: self.opened.emit(k, c))
             self.boxes[key], self.cards[key] = card.box, card
-        if gate.allows("premium"):                       # в разработке: видят Premium и выше, скачивать пока нечего
-            card = ModCard("rah66", "apache", "RAH-66 Comanche", tr("WIP — в разработке"), False)
-            card.box.hide()
-            card.clicked.connect(lambda: QMessageBox.information(self, "RAH-66 Comanche", tr("RAH-66 Comanche пока в разработке: скачать его ещё нельзя. Как только он будет готов, он появится здесь для Premium и VIP.")))
-            self.cards["rah66"] = card
         self.lay.insertWidget(0, holder)
         self.columns = 0
         self.arrange()
