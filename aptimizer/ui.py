@@ -1034,7 +1034,15 @@ GROUPS = (
                         ("repair", "repair", "Починка DCS", ""), ("chat", "chat", "ИИ-помощник", ""))),
     ("Настройки", 1, (("settings", "gear", "Настройки", "Язык, пути, обои"),)),
     ("Обновления", 1, (("updates", "download", "Обновления", "Что нужно обновить"),)),
+    # ссылки автора: по одной в группе, чтобы лежали на главной значками, а не папкой
+    *((name, 1, ((key, key, name, hint),)) for key, name, hint in (
+        ("tiktok", "TikTok", "@aldo_apache_7734"), ("instagram", "Instagram", "@aldo_apache_7734"),
+        ("youtube", "YouTube", "@aldo_apache_7734"), ("github", "GitHub", "mercooler666"))),
 )
+LINKS = {"tiktok": "https://www.tiktok.com/@aldo_apache_7734",
+         "instagram": "https://www.instagram.com/aldo_apache_7734/",
+         "youtube": "https://www.youtube.com/@aldo_apache_7734",
+         "github": "https://github.com/mercooler666"}
 
 
 def _rebuild():
@@ -1412,6 +1420,9 @@ class MainWindow(QWidget):
 
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""
+        if key in LINKS:                                 # ярлык ведёт в браузер, страницы у него нет
+            QDesktopServices.openUrl(QUrl(LINKS[key]))
+            return
         if key.startswith("clean"):
             self.pages["clean"].only = set(key.partition(":")[2].split(",")) - {""}
             key = "clean"

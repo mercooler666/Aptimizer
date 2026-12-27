@@ -59,7 +59,31 @@ def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
     def line(x1, y1, x2, y2, w=2.0, color=None):
         p.strokePath(_seg(x1, y1, x2, y2), QPen(color or white, w, Qt.SolidLine, Qt.RoundCap))
 
-    if key == "gator":                                     # морда аллигатора и подпись 69
+    if key == "youtube":
+        box(2, 5, 20, 14, 4.5)
+        poly(10, 8.5, 16, 12, 10, 15.5, color=hole)
+    elif key == "instagram":
+        frame = QPainterPath()
+        frame.addRoundedRect(QRectF(3.5, 3.5, 17, 17), 5, 5)
+        p.strokePath(frame, QPen(white, 2.2))
+        p.strokePath(_circle(12, 12, 4.1), QPen(white, 2.2))
+        dot(17, 7, 1.4)
+    elif key == "tiktok":
+        p.strokePath(_circle(9.2, 16, 3.6), QPen(white, 3))
+        line(13, 16, 13, 3.8, 3)
+        tail = QPainterPath(QPointF(13.3, 4.2))
+        tail.cubicTo(14, 7.4, 16.2, 9, 19.3, 9.2)
+        p.strokePath(tail, QPen(white, 3, Qt.SolidLine, Qt.RoundCap))
+    elif key == "github":                                  # круг с кошачьей головой
+        dot(12, 12, 10.5)
+        poly(6.6, 10, 6.8, 5.2, 11, 7.6, color=hole)
+        poly(17.4, 10, 17.2, 5.2, 13, 7.6, color=hole)
+        head = QPainterPath()
+        head.addEllipse(QPointF(12, 11.6), 6, 4.9)
+        p.fillPath(head, hole)
+        box(9.4, 14.5, 5.2, 8, 1.6, color=hole)
+        line(9.4, 19.4, 6.4, 17.4, 1.7, hole)
+    elif key == "gator":                                     # морда аллигатора и подпись 69
         poly(2, 9.5, 6, 6, 11, 7.5, 22, 8.5, 22, 11, 4, 11.5)
         for x in (8, 11, 14, 17, 20):
             poly(x - 1.3, 11.2, x, 13.2, x + 1.3, 11.1)
@@ -247,13 +271,13 @@ def _circle(x, y, r) -> QPainterPath:
 TINTS = {
     "blue": ("#409cff", "#0a5be0"), "green": ("#5ee07a", "#17a34a"), "orange": ("#ffb020", "#ff7a00"),
     "red": ("#ff6b5e", "#e8362b"), "purple": ("#c468f5", "#7a2fd0"), "teal": ("#5ad2ee", "#0090c0"),
-    "gray": ("#a8abb3", "#5f626b"), "indigo": ("#6a74e8", "#3a3aa8"), "pink": ("#ff6a9a", "#e0245e"),
+    "gray": ("#a8abb3", "#5f626b"), "black": ("#4a4a52", "#101014"), "insta": ("#e8407a", "#6a35c8"), "indigo": ("#6a74e8", "#3a3aa8"), "pink": ("#ff6a9a", "#e0245e"),
 }
 GLYPH_TINT = {"trash": "red", "download": "blue", "gear": "gray", "house": "blue", "hw": "purple", "brain": "pink",
               "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
               "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
               "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",
-              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "smoke": "teal", "sound": "pink"}
+              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "tiktok": "black", "github": "black", "instagram": "insta", "youtube": "red", "smoke": "teal", "sound": "pink"}
 _ORDER = ("blue", "green", "orange", "purple", "teal", "indigo", "pink", "red")
 
 
@@ -316,6 +340,8 @@ def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float, dark: bool | Non
     p.scale(k, k)
     p.setPen(Qt.NoPen)
     if dark:
+        if GLYPH_TINT.get(glyph) == "black":            # чёрный знак на тёмной плитке не виден
+            top, bottom = QColor("#ffffff"), QColor("#c9cbd1")
         sign = QLinearGradient(0, 2, 0, 22)
         sign.setColorAt(0, top)
         sign.setColorAt(1, bottom)
