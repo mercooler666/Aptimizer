@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import random
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import QEvent, QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QAbstractButton, QFrame, QGridLayout, QHBoxLayout, QLayout, QPushButton, QVBoxLayout, QWidget
 
+from PySide6.QtGui import QPolygonF
+from PySide6.QtGui import QPainterPath
 from . import homegrid, wallpaper, logo, theme, tiles
 from .i18n import tr
 from .ui_common import QLabel, QPushButton, label
@@ -258,6 +260,72 @@ class GlassTitle(QWidget):
         p.drawText(r, Qt.AlignCenter, self.text)
 
 
+class StatusBadge(QWidget):
+    """Уровень аккаунта под названием: та же капсула, но из «материала» уровня."""
+    clicked = Signal()
+    # переливы капсулы (слева направо) и цвет надписи
+    LOOKS = {"admin": (("#f4feff", "#9fe6ff", "#e6dcff", "#8fd4ff", "#ffffff"), "#0b3a5c"),     # кристалл
+             "vip": (("#fff3b0", "#f2b824", "#fff0a0", "#c98a06", "#ffe58a"), "#4a3000"),        # золото
+             "premium": (("#ffffff", "#b9c0cb", "#f4f6fa", "#8d95a3", "#dfe4ec"), "#232a36"),    # серебро
+             "basic": (("#f3c49a", "#b06a34", "#e8ad7b", "#7d451c", "#d89a68"), "#2c1403")}      # бронза
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setFixedSize(168, 30)
+        self.setCursor(Qt.PointingHandCursor)
+        self.level, self.text = "basic", ""
+
+    def show_level(self, level: str, text: str):
+        self.level, self.text = level if level in self.LOOKS else "basic", text
+        self.setAccessibleName(text)
+        self.update()
+
+    def mouseReleaseEvent(self, e):
+        if self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        r = QRectF(self.rect()).adjusted(3, 2, -3, -4)
+        radius = r.height() / 2
+        soft_shadow(p, r, radius)
+        colors, ink = self.LOOKS[self.level]
+        body = QLinearGradient(r.topLeft(), r.bottomRight())
+        for i, color in enumerate(colors):
+            body.setColorAt(i / (len(colors) - 1), QColor(color))
+        p.setPen(Qt.NoPen)
+        p.setBrush(body)
+        p.drawRoundedRect(r, radius, radius)
+        if self.level == "admin":                                  # грани кристалла
+            clip = QPainterPath()
+            clip.addRoundedRect(r, radius, radius)
+            p.save()
+            p.setClipPath(clip)
+            for x, width, alpha in ((0.12, 16, 130), (0.34, 7, 90), (0.66, 20, 120), (0.86, 6, 100)):
+                left = r.left() + r.width() * x
+                p.setBrush(QColor(255, 255, 255, alpha))
+                p.drawPolygon(QPolygonF([QPointF(left, r.bottom()), QPointF(left + 12, r.top()),
+                                         QPointF(left + 12 + width, r.top()), QPointF(left + width, r.bottom())]))
+            p.restore()
+        gloss = QLinearGradient(0, r.top(), 0, r.center().y())
+        gloss.setColorAt(0, QColor(255, 255, 255, 190))
+        gloss.setColorAt(1, QColor(255, 255, 255, 0))
+        p.setBrush(gloss)
+        top = QRectF(r.left() + 8, r.top() + 1.5, r.width() - 16, r.height() * 0.42)
+        p.drawRoundedRect(top, top.height() / 2, top.height() / 2)
+        p.setPen(QPen(QColor(255, 255, 255, 200), 1.2))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(r, radius, radius)
+        f = QFont(self.font())
+        f.setPixelSize(13)
+        f.setWeight(QFont.Bold)
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
+        p.setFont(f)
+        p.setPen(QColor(ink))
+        p.drawText(r, Qt.AlignCenter, "\u25c6  " + self.text.upper())
+
+
 class Home(QWidget):
     """Главная, как экран iPhone: самолёт с глитчем вместо обоев, значки приложений поверх него."""
     opened = Signal(str, object)
@@ -266,17 +334,14 @@ class Home(QWidget):
         super().__init__()
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 0, 2, 4)
-        v.addStretch()
         self.panel = QWidget()                           # без подложки: значки лежат прямо на самолёте
-        self.grid = QGridLayout(self.panel)
-        self.grid.setContentsMargins(4, 0, 4, 8)
-        self.grid.setHorizontalSpacing(0)
-        self.grid.setVerticalSpacing(10)
-        self.grid.setSizeConstraint(QLayout.SetNoConstraint)     # число колонок не должно мешать сужать окно
         self.panel.setMinimumWidth(5 * (SIZES[0] + 30))
         self.cfg, self.groups, self.columns, self.size_px = cfg, groups, 6, SIZES[0]
         self.apps = {key: (glyph, name, hint) for _title, _cols, items in groups for key, glyph, name, hint in items}
         self.items = homegrid.load(groups, cfg.home_order)
+        saved = cfg.home_order.get("cells")
+        self.cells = dict(saved) if isinstance(saved, dict) else {}     # места, выбранные пользователем
+        self.spots: list = []                                             # где что стоит сейчас
         self.drag = homegrid.DragSort(self)
         self.tiles: list = []
         self.folder = None
@@ -284,8 +349,9 @@ class Home(QWidget):
         self.build()
         self.panel.setContextMenuPolicy(Qt.CustomContextMenu)
         self.panel.customContextMenuRequested.connect(lambda p: homegrid.context_menu(self, self.panel.mapToGlobal(p)))
-        self.panel.setToolTip(tr("Перетащите значок на другой, чтобы сделать папку; правая кнопка — меню."))
-        v.addWidget(self.panel)
+        self.panel.setToolTip(tr("Перетащите значок в любую клетку, а на другой значок — чтобы сделать папку; правая кнопка — меню."))
+        self.panel.installEventFilter(self)
+        v.addWidget(self.panel, 1)
         # глитч: редкая короткая вспышка; не крутится, пока окно не активно или запущена DCS
         self.calm = False
         self.strips: list = []
@@ -309,7 +375,6 @@ class Home(QWidget):
 
     def build(self):
         for tile in self.tiles:
-            self.grid.removeWidget(tile)
             tile.hide()
             tile.deleteLater()
         self.tiles = []
@@ -326,18 +391,67 @@ class Home(QWidget):
             self.tiles.append(tile)
         self.place()
 
+    def metrics(self) -> tuple:
+        """Ширина и высота клетки, левый край сетки, её столбцы и ряды."""
+        cw, ch = self.size_px + 36, self.size_px + 46
+        columns = max(1, (self.panel.width() - 8) // cw)
+        rows = max(1, (self.panel.height() + 2) // ch, -(-len(self.items) // columns))
+        return cw, ch, (self.panel.width() - columns * cw) // 2, columns, rows
+
     def place(self):
-        while self.grid.count():
-            self.grid.takeAt(0)
-        width = self.size_px + 28
-        filled = min(self.columns, len(self.tiles))             # короткий ряд встаёт по центру
-        for column in range(MAX_COLUMNS):
-            self.grid.setColumnMinimumWidth(column, width + 8 if column < filled else 0)
-        self.grid.setAlignment(Qt.AlignHCenter)
-        for i, tile in enumerate(self.tiles):
-            self.grid.addWidget(tile, i // self.columns, i % self.columns)
-        rows = max(1, (len(self.tiles) + self.columns - 1) // self.columns)
-        self.panel.setFixedHeight(rows * (self.size_px + 36) + (rows - 1) * 10 + 8)
+        cw, ch, left, columns, rows = self.metrics()
+        self.spots = homegrid.arrange(self.items, self.cells, columns, rows, columns)
+        bottom = self.panel.height() - 8 - (self.size_px + 36)
+        for tile, (col, up) in zip(self.tiles, self.spots):
+            tile.move(left + col * cw + (cw - tile.width()) // 2, bottom - up * ch)
+
+    def eventFilter(self, obj, e):
+        if obj is self.panel and e.type() == QEvent.Resize:
+            self.place()
+        return False
+
+    def cell_at(self, pos) -> tuple:
+        cw, ch, left, columns, rows = self.metrics()
+        p = self.panel.mapFromGlobal(pos)
+        return (max(0, min(columns - 1, (p.x() - left) // cw)),
+                max(0, min(rows - 1, (self.panel.height() - 8 - p.y()) // ch)))
+
+    def keep(self, item, spot) -> None:
+        columns = self.metrics()[3]
+        self.cells[homegrid.ident(item)] = [spot[0] - (columns - 1) / 2, spot[1]]
+
+    def freeze(self) -> None:
+        """Перед первой перестановкой запомнить, где стоит всё остальное, чтобы оно не сдвинулось."""
+        for item, spot in zip(self.items, self.spots):
+            if homegrid.ident(item) not in self.cells:
+                self.keep(item, spot)
+
+    def rename_folder(self, index, name) -> None:
+        folder = self.items[index]
+        self.freeze()
+        old = self.cells.pop(homegrid.ident(folder), None)
+        folder["name"] = homegrid.unique(name, self.items, folder)
+        if old is not None:
+            self.cells[homegrid.ident(folder)] = old
+
+    def unfold(self, index, key, pos) -> None:
+        """Значок вытащен из папки: встаёт в клетку, куда его отпустили."""
+        self.freeze()
+        folder, spot = self.items[index], self.spots[index]
+        items = homegrid.take_out(self.items, index, key)
+        if len(folder["apps"]) == 2:                      # в папке остался один — он занимает её место
+            self.keep(next(k for k in folder["apps"] if k != key), spot)
+        if self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
+            self.keep(key, self.cell_at(pos))
+        self.commit(items)
+
+    def dissolve(self, index) -> None:
+        self.freeze()
+        folder, spot = self.items[index], self.spots[index]
+        self.keep(folder["apps"][0], spot)
+        for key in folder["apps"][1:]:
+            self.cells[key] = list(self.cells[folder["apps"][0]])   # рядом: займёт ближайшую свободную
+        self.commit(self.items[:index] + folder["apps"] + self.items[index + 1:])
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -376,17 +490,28 @@ class Home(QWidget):
             return
         if not self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
             return
-        src = tile.property("item")
-        for dst, target in enumerate(self.tiles):
-            local = target.mapFromGlobal(pos)
-            if dst == src or not target.rect().contains(local):
-                continue
-            centre = abs(local.x() - target.width() / 2) <= self.size_px * 0.36 and self.size_px * 0.18 <= local.y() <= self.size_px * 0.86      # прямо на значок — в папку
-            if centre and not isinstance(self.items[src], dict):
-                self.commit(homegrid.put_into(self.items, src, dst, self.category(self.items[dst])))
-            else:
-                self.commit(homegrid.move(self.items, src, dst))
+        src, spot = tile.property("item"), self.cell_at(pos)
+        dst = next((i for i, s in enumerate(self.spots) if s == spot), None)
+        if dst == src:
             return
+        self.freeze()
+        if dst is None:                                   # свободная клетка
+            self.keep(self.items[src], spot)
+            self.commit(self.items)
+            return
+        local = self.tiles[dst].mapFromGlobal(pos)
+        centre = (abs(local.x() - self.tiles[dst].width() / 2) <= self.size_px * 0.36
+                  and self.size_px * 0.18 <= local.y() <= self.size_px * 0.86)      # прямо на значок — в папку
+        if centre and not isinstance(self.items[src], dict):
+            target = self.items[dst]
+            name = homegrid.unique(self.category(target), self.items)
+            items = homegrid.put_into(self.items, src, dst, name)
+            self.keep(target if isinstance(target, dict) else {"name": name}, self.spots[dst])
+            self.commit(items)
+        else:                                             # занято — меняются местами
+            self.keep(self.items[src], spot)
+            self.keep(self.items[dst], self.spots[src])
+            self.commit(self.items)
 
     def category(self, item):
         if isinstance(item, str):
@@ -397,12 +522,15 @@ class Home(QWidget):
 
     def reset_order(self):
         self.close_folder()
+        self.cells = {}
         self.commit(homegrid.default_layout(self.groups))
 
     def commit(self, items, keep_folder=False):
         """Новая раскладка: запомнить и перерисовать."""
         self.items = homegrid.tidy(items)
-        self.cfg.home_order = {"items": self.items}
+        used = {homegrid.ident(i) for i in self.items}
+        self.cells = {k: v for k, v in self.cells.items() if k in used}
+        self.cfg.home_order = {"items": self.items, "cells": self.cells}
         self.cfg.save()
         if not keep_folder:
             before = self.size_px

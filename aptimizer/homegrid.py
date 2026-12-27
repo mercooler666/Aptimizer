@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QInputDialog, QLabel, QLineEdit,
@@ -78,6 +80,52 @@ def take_out(items: list, folder: int, key: str) -> list:
     box = items[folder]
     rest = {"name": box["name"], "apps": [k for k in box["apps"] if k != key]}
     return tidy(items[:folder] + [rest, key] + items[folder + 1:])
+
+
+# ---------------------------------------------------------------- места в сетке
+# Место — [cx, up]: столбец от середины экрана и ряд от низа, чтобы раскладка не уезжала при смене размера окна.
+def ident(item) -> str:
+    return item if isinstance(item, str) else "folder:" + item["name"]
+
+
+def unique(name: str, items: list, skip=None) -> str:
+    """Имя папки не должно повторяться: по нему запоминается её место."""
+    taken = {i["name"] for i in items if isinstance(i, dict) and i is not skip}
+    result, n = name, 2
+    while result in taken:
+        result, n = f"{name} {n}", n + 1
+    return result
+
+
+def nearest(want: tuple, taken: set, columns: int, rows: int) -> tuple:
+    col, up = max(0, min(columns - 1, want[0])), max(0, min(rows - 1, want[1]))
+    free = [(c, u) for u in range(rows) for c in range(columns) if (c, u) not in taken]
+    return min(free, key=lambda f: (abs(f[0] - col) + abs(f[1] - up), abs(f[1] - up), f[0])) if free else (col, up)
+
+
+def arrange(items: list, saved: dict, columns: int, rows: int, block: int) -> list:
+    """(столбец, ряд от низа) для каждого элемента. Без сохранённых мест — блок по центру у самого низа."""
+    middle = (columns - 1) / 2
+    out: list = [None] * len(items)
+    taken: set = set()
+    loose = []
+    for i, item in enumerate(items):
+        spot = saved.get(ident(item))
+        try:
+            want = (math.floor(float(spot[0]) + middle + 0.5), int(spot[1]))
+        except (TypeError, ValueError, IndexError, KeyError):
+            loose.append(i)
+            continue
+        out[i] = nearest(want, taken, columns, rows)
+        taken.add(out[i])
+    width = max(1, min(block, columns))
+    lines = [loose[n:n + width] for n in range(0, len(loose), width)]
+    for n, line in enumerate(lines):
+        left = (columns - len(line)) // 2
+        for k, i in enumerate(line):
+            out[i] = nearest((left + k, len(lines) - 1 - n), taken, columns, rows)
+            taken.add(out[i])
+    return out
 
 
 # ---------------------------------------------------------------- виджеты
@@ -202,14 +250,14 @@ class FolderView(QWidget):
         folder = self.home.items[self.index]
         name = self.title.text().strip()
         if name and name != tr(folder["name"]):
-            folder["name"] = name
+            self.home.rename_folder(self.index, name)
             self.home.commit(self.home.items, keep_folder=True)
 
     def drop(self, tile, pos):
         key = tile.property("app")
         if not self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
             self.home.close_folder()
-            self.home.commit(take_out(self.home.items, self.index, key))
+            self.home.unfold(self.index, key, pos)
             return
         apps = self.home.items[self.index]["apps"]
         for other, target in self.tiles.items():
@@ -257,12 +305,11 @@ def context_menu(home, pos: QPoint) -> None:
         def rename():
             name, ok = QInputDialog.getText(home, tr("Переименовать папку"), tr("Название:"), text=tr(folder["name"]))
             if ok and name.strip():
-                folder["name"] = name.strip()[:40]
+                home.rename_folder(index, name.strip()[:40])
                 home.commit(home.items)
 
         menu.addAction(tr("Переименовать папку"), rename)
-        menu.addAction(tr("Разгруппировать"),
-                       lambda: home.commit(home.items[:index] + folder["apps"] + home.items[index + 1:]))
+        menu.addAction(tr("Разгруппировать"), lambda: home.dissolve(index))
         menu.addSeparator()
     menu.addAction(tr("Сгруппировать по категориям"), home.reset_order)
     menu.exec(pos)

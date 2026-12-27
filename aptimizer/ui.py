@@ -9,7 +9,7 @@ from datetime import datetime
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
-from .account import AccessNote, AccountBox
+from .account import AccessNote, AccountBox, LoginPage
 from .core import gate
 from . import i18n, logo, theme
 from . import __version__
@@ -23,7 +23,7 @@ from . import chrome
 from .dock import Dock
 from .island import Island, Visitor
 from .updates import EVERY, Toast, check as check_updates
-from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot, HomeBar, GlassTitle
+from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot, HomeBar, GlassTitle, StatusBadge
 from .ui_common import *  # noqa: F403
 from .ui_dev import DevPage, ICPage
 from .ui_dlss import DlssPage
@@ -1040,6 +1040,7 @@ GROUPS = (
                         ("repair", "repair", "Починка DCS", ""), ("chat", "chat", "ИИ-помощник", ""))),
     ("Настройки", 1, (("settings", "gear", "Настройки", "Язык, пути, обои"),)),
     ("Обновления", 1, (("updates", "download", "Обновления", "Что нужно обновить"),)),
+    ("Login", 1, (("login", "login", "Login", "Вход в аккаунт"),)),
     # ссылки автора: по одной в группе, чтобы лежали на главной значками, а не папкой
     *((name, 1, ((key, key, name, hint),)) for key, name, hint in (
         ("tiktok", "TikTok", "@aldo_apache_7734"), ("instagram", "Instagram", "@aldo_apache_7734"),
@@ -1102,7 +1103,7 @@ class MainWindow(QWidget):
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
                       "controls": ControlsPage(self.cfg),
                       "presets": PresetsPage(self.cfg), "boost": BoostPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
-                      "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg)}
+                      "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg), "login": LoginPage()}
         self.pages["mods"].opened.connect(self.go)
         self.pages["updates"].opened.connect(self.go)
         self.pages["chat"].opened.connect(self.go)
@@ -1148,6 +1149,11 @@ class MainWindow(QWidget):
         self.transition = Transition(self)
         self.title = GlassTitle("DCS Aptimizer")
         self.title.setParent(self)                   # по центру окна, на одной оси с островом
+        self.badge = StatusBadge(self)               # уровень аккаунта под названием
+        self.badge.clicked.connect(lambda: self.go("login"))
+        for box in (self.pages["settings"].account, self.pages["login"].account):
+            box.changed.connect(self.show_status)
+        self.show_status()
         self.lights = chrome.TrafficLights(self)
         self.visitor = Visitor(self)
         self.island = Island(self)
@@ -1276,6 +1282,7 @@ class MainWindow(QWidget):
         self.transition.stop()
         super().resizeEvent(e)
         self.title.move((self.width() - self.title.width()) // 2, 40)
+        self.badge.move((self.width() - self.badge.width()) // 2, 90)
         self.lights.move(16, 11)
         self.visitor.place()
         self.toast.place()
@@ -1295,7 +1302,7 @@ class MainWindow(QWidget):
         self.raise_overlays()
 
     def raise_overlays(self):
-        for widget in (self.title, self.toast, self.access, self.visitor, self.winter, self.credit, self.version_tag, self.lights, self.island):
+        for widget in (self.title, self.badge, self.toast, self.access, self.visitor, self.winter, self.credit, self.version_tag, self.lights, self.island):
             widget.raise_()
 
     def show_ic(self, state):
@@ -1434,7 +1441,11 @@ class MainWindow(QWidget):
                 self.pages["updates"].auto(found)
         run_async(lambda: check_updates(self.cfg), done)
 
+    def show_status(self):
+        self.badge.show_level(gate.level(), tr(gate.TITLES[gate.level()]))
+
     def show_access(self):
+        self.show_status()
         self.pages["settings"].account.render()
         if gate.level() == "basic" and not self.cfg.access_note_seen:
             self.cfg.access_note_seen = True
@@ -1459,6 +1470,8 @@ class MainWindow(QWidget):
         self.current = key
         self.home_bar.setVisible(key != "home")
         self.title.setVisible(key == "home")
+        self.badge.setVisible(key == "home")
+        self.show_status()
         self.dock.current = key
         self.dock.update()
         self.tick_clock()

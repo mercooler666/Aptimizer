@@ -19,6 +19,12 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.20
+
+- **Login** icon on the home screen: sign in to your account.
+- Your access level is shown under the title: crystal (admin), gold (VIP), silver (Premium), bronze (basic).
+- Home screen: drag icons and folders into any cell of the grid; by default they sit along the bottom.
+
 ## New in 0.9.19
 
 - **Accounts** (Settings): the author's mods open by access level, Premium or VIP. The rest of Aptimizer works without an account.

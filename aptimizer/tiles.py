@@ -136,6 +136,12 @@ def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
         line(20.5, 3.5, 11.5, 12.5, 3.6)
         dot(8, 16.3, 4.2)
         poly(4.2, 17, 2.5, 21.8, 8.5, 20.3)
+    elif key == "login":                                   # человек: вход в аккаунт
+        dot(12, 7.6, 4.6)
+        body = QPainterPath(QPointF(3.4, 21.6))
+        body.cubicTo(3.4, 12.6, 20.6, 12.6, 20.6, 21.6)
+        body.closeSubpath()
+        p.fillPath(body, ink)
     elif key == "f15":
         poly(12, 1.8, 13.4, 7, 13.6, 10, 21.8, 15.4, 21.8, 17, 14.4, 16, 14.2, 18.4, 17.4, 21, 17.4, 22, 13, 21.2,
              12, 22, 11, 21.2, 6.6, 22, 6.6, 21, 9.8, 18.4, 9.6, 16, 2.2, 17, 2.2, 15.4, 10.4, 10, 10.6, 7)
@@ -279,7 +285,7 @@ TINTS = {
     "red": ("#ff6b5e", "#e8362b"), "purple": ("#c468f5", "#7a2fd0"), "teal": ("#5ad2ee", "#0090c0"),
     "gray": ("#a8abb3", "#5f626b"), "black": ("#4a4a52", "#101014"), "insta": ("#e8407a", "#6a35c8"), "indigo": ("#6a74e8", "#3a3aa8"), "pink": ("#ff6a9a", "#e0245e"),
 }
-GLYPH_TINT = {"trash": "red", "download": "blue", "gear": "gray", "house": "blue", "hw": "purple", "brain": "pink",
+GLYPH_TINT = {"login": "blue", "trash": "red", "download": "blue", "gear": "gray", "house": "blue", "hw": "purple", "brain": "pink",
               "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
               "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
               "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",

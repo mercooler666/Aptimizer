@@ -88,7 +88,29 @@ class AccountBox(QWidget):
         gate.set_key(self.key.text())
         self.key.clear()
         self.render()
+        self.changed.emit()
         info(self, tr("Ключ сохранён.") if gate.key() else tr("Ключ удалён."))
+
+
+class LoginPage(QWidget):
+    """Ярлык Login на главной: только вход в аккаунт."""
+
+    def __init__(self):
+        super().__init__()
+        outer = QVBoxLayout(self)
+        outer.addStretch(1)
+        card = QFrame()
+        card.setObjectName("card")
+        card.setAttribute(Qt.WA_StyledBackground)
+        card.setMaximumWidth(620)
+        v = QVBoxLayout(card)
+        v.setContentsMargins(28, 22, 28, 22)
+        v.addWidget(label("Login", "title"))
+        self.account = AccountBox()
+        v.addWidget(self.account)
+        outer.addWidget(card, 0, Qt.AlignHCenter)
+        card.setMinimumWidth(520)
+        outer.addStretch(2)
 
 
 class AccessNote(Toast):
@@ -107,7 +129,7 @@ class AccessNote(Toast):
             b.clicked.connect(lambda _=False, u=url: QDesktopServices.openUrl(QUrl(u)))
             row.addWidget(b)
         sign = QPushButton("Войти")
-        sign.clicked.connect(lambda: self.go("settings"))
+        sign.clicked.connect(lambda: self.go("login"))
         row.addWidget(sign)
         self.rows.addLayout(row)
 
