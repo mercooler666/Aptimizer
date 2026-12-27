@@ -187,6 +187,36 @@ def game_templates(game: Path | None) -> dict[str, dict[tuple, str]]:
     return {k: v for k, v in out.items() if v}
 
 
+# ---------------- Ultra от Aptimizer ----------------
+# максимумы из списков самой игры; DLSS в режиме Quality (сглаживание при нём игра сама ставит DLAA) и размытие в движении
+ULTRA = {
+    "textures": "2", "terrainTextures": '"max"', "visibRange": '"Ultra"', "shadows": "4", "flatTerrainShadows": "0",
+    "secondaryShadows": "1", "BlurFlatShadows": "1", "water": "2", "clouds": "3", "cockpitGI": "1", "anisotropy": "4",
+    "SSAO": "2", "SSLR": "1", "SSS": "1", "volumetricLights": "1", "rainDroplets": "2", "heatBlr": "2", "civTraffic": '"high"',
+    "motionBlur": "2", "motionBlurAmount": "1", "Upscaling": '"DLSS"', "AA": '"DLAA"', "DLSS_PerfQuality": "1",
+    "canopyReflections": "1", "chimneySmokeDensity": "10", "clutterMaxDistance": "1500", "forestDistanceFactor": "1",
+    "forestDetailsFactor": "1", "sceneryDetailsFactor": "1", "preloadRadius": "150000",
+}
+
+
+def ultra_template(game: Path | None) -> dict[tuple, str]:
+    """Берутся только ключи и значения, которые есть в optionsDb.lua этой версии игры."""
+    from . import fps                          # fps сам использует этот модуль
+    db, out = fps.load_db(game), {}
+    for key, value in ULTRA.items():
+        item = db.get(key)
+        if not item:
+            continue
+        if item["values"]:
+            if value not in item["values"]:
+                continue
+        elif "range" in item:
+            if not item["range"][0] <= float(value) <= item["range"][1]:
+                continue
+        out[("graphics", key)] = value          # AA и Upscaling игра заполняет списком по возможностям видеокарты
+    return out
+
+
 # ---------------- ключевые настройки для ручной правки ----------------
 _ONOFF = [("OFF", "0"), ("ON", "1")]
 _BOOL = [("OFF", "false"), ("ON", "true")]

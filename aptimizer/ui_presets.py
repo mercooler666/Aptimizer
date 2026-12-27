@@ -148,6 +148,11 @@ class PresetsPage(QWidget):
                 ("Изменить", lambda n=name: self.edit_preset(n)),
                 ("Ещё ▾", lambda n=name: self.more(n)),
             ])
+        ultra = presets.ultra_template(self.cfg.game)
+        if ultra:
+            self._header("Готовый пресет Aptimizer")
+            self._row("Ultra + DLSS + Motion Blur", "Максимум графики. DLSS Quality: нужна видеокарта NVIDIA RTX. Нагрузка и расход видеопамяти большие.",
+                      [("Применить", lambda: self.apply_values("Ultra + DLSS + Motion Blur", ultra))], translate=True)
         templates = presets.game_templates(self.cfg.game)
         if templates:
             self._header("Шаблоны из самой DCS (значения из optionsDb.lua вашей версии игры)")

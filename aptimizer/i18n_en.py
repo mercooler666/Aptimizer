@@ -1352,3 +1352,8 @@ EN.update({
     'Подключено больше одного раза (работает повторно): ': 'Loaded more than once (runs again): ',
 })
 
+EN.update({
+    'Готовый пресет Aptimizer': 'Aptimizer preset',
+    'Максимум графики. DLSS Quality: нужна видеокарта NVIDIA RTX. Нагрузка и расход видеопамяти большие.': 'Maximum graphics. DLSS Quality: needs an NVIDIA RTX card. Heavy load and video memory use.',
+})
+
