@@ -80,6 +80,11 @@ def allows(need: str) -> bool:
     return RANK[level()] >= RANK.get(need, RANK["admin"])
 
 
+def esp() -> bool:
+    """Телефоны с ESP — отдельная сборка, её получают VIP и администратор."""
+    return allows("vip")
+
+
 def headers() -> dict:
     s = session()
     if s:

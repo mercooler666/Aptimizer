@@ -445,23 +445,23 @@ class CineCamPage(QWidget):
     def show_keys(self):
         keys = cinecam.load_keys()
         self.keys_note.setText(tr("Свободная камера включается при пуске (если нет — F11).") + "\n" +
-                               "\n".join(f"{tr(name)}: {keys[a]}" for a, name, _ in cinecam.ACTIONS))
+                               "\n".join(f"{tr(name)}: {cinecam.shown(keys[a])}" for a, name, _ in cinecam.ACTIONS))
 
     def edit_keys(self):
         dialog = QDialog(self)
         dialog.setWindowTitle(tr("Горячие клавиши камеры"))
         form = QFormLayout(dialog)
-        form.addRow(label("Щёлкните по полю и нажмите сочетание. Подходят буквы, цифры, F1–F12, стрелки, Home и End.", "muted", True))
+        form.addRow(label("Щёлкните по полю и нажмите сочетание. Подходят буквы, цифры (и на цифровом блоке), F1–F12, стрелки, Home и End.", "muted", True))
         keys, fields = cinecam.load_keys(), {}
         for action, name, _default in cinecam.ACTIONS:
-            fields[action] = QKeySequenceEdit(QKeySequence(keys[action]))
+            fields[action] = QKeySequenceEdit(QKeySequence(cinecam.shown(keys[action])))
             form.addRow(tr(name), fields[action])
         buttons = QDialogButtonBox()
         save = buttons.addButton(tr("Сохранить"), QDialogButtonBox.AcceptRole)
         reset = buttons.addButton(tr("По умолчанию"), QDialogButtonBox.ResetRole)
         buttons.addButton(tr("Отмена"), QDialogButtonBox.RejectRole)
         form.addRow(buttons)
-        reset.clicked.connect(lambda: [fields[a].setKeySequence(QKeySequence(d)) for a, _n, d in cinecam.ACTIONS])
+        reset.clicked.connect(lambda: [fields[a].setKeySequence(QKeySequence(cinecam.shown(d))) for a, _n, d in cinecam.ACTIONS])
         buttons.rejected.connect(dialog.reject)
 
         def accept():
@@ -652,7 +652,7 @@ class CineCamPage(QWidget):
             self.store()
             cinecam.command(user, "play", self.index + 1)
             if not cinecam.status(user):
-                info(self, "DCS сейчас не в миссии. Зайдите в кабину и нажмите ещё раз или Ctrl+Shift+P.")
+                info(self, "DCS сейчас не в миссии. Зайдите в кабину и нажмите ещё раз или Ctrl+Num 1.")
 
     def stop_dcs(self):
         user = self.cfg.user

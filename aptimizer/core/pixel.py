@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 
 from . import cleaner, releases
 from .config import backup_dir
-from .mymods import ModsError, _add_export, _Backup, _remove_export, fetch
+from .mymods import ModsError, _add_export, _Backup, _remove_export, edition, fetch, has_esp
 
 REPO = "mercooler666/Pixel-Phone-for-DCS"
 ASSET = "Pixel_Phone_MiG-29.zip"
@@ -32,6 +32,12 @@ class Latest:
     version: str
     asset: tuple            # (url, sha256) или пусто
     published: str = ""
+    esp: bool = False       # выбрана сборка с ESP
+
+
+def needs_esp(user: Path, rel: Latest) -> bool:
+    """Доступ позволяет ESP, а стоит сборка без него."""
+    return rel.esp and bool(installed(user)) and not has_esp(user / PREFIX / "Scripts" / "PixelEsp.lua")
 
 
 def latest() -> Latest:
@@ -39,9 +45,10 @@ def latest() -> Latest:
         data = releases.latest(REPO)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ModsError(f"Сеть: {e}") from None
-    asset = next(((a["browser_download_url"], a["digest"][7:]) for a in data.get("assets", [])
-                  if a.get("name") == ASSET and str(a.get("digest")).startswith("sha256:")), ())
-    return Latest(str(data.get("tag_name", "")).lstrip("vV"), asset, str(data.get("published_at") or ""))
+    files = {a.get("name"): a for a in data.get("assets", []) if str(a.get("digest")).startswith("sha256:")}
+    name, esp = edition(ASSET, files)
+    asset = (files[name]["browser_download_url"], files[name]["digest"][7:]) if name in files else ()
+    return Latest(str(data.get("tag_name", "")).lstrip("vV"), asset, str(data.get("published_at") or ""), esp)
 
 
 def installed(user: Path) -> list[str]:

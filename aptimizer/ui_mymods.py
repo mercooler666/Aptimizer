@@ -246,7 +246,10 @@ class MyModPage(QWidget):
         if not have:
             self.go.setText(tr("Установить"))
         else:
-            self.go.setText(tr("Обновить мод") if new and updater.vkey(new) > updater.vkey(ver) else tr("Переустановить"))
+            newer = bool(new) and updater.vkey(new) > updater.vkey(ver)
+            if new and self.api in (mymods, pixel):     # доступ вырос: ставим сборку с ESP
+                newer = newer or self.api.needs_esp(user, self.latest)
+            self.go.setText(tr("Обновить мод") if newer else tr("Переустановить"))
         self.go.setEnabled(not self.busy and bool(user) and bool(new))
         if lock:
             self.go.setText(tr("Как получить доступ"))

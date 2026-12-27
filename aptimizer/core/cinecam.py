@@ -285,9 +285,10 @@ def export_shots(user: Path, doc: dict) -> None:
 
 
 # ---- горячие клавиши
-ACTIONS = (("toggle", "Пуск и стоп", "Ctrl+Shift+P"), ("next", "Следующий пролёт", "Ctrl+Shift+N"),
-           ("prev", "Предыдущий пролёт", "Ctrl+Shift+M"), ("faster", "Быстрее", "Ctrl+Shift+U"),
-           ("slower", "Медленнее", "Ctrl+Shift+J"))
+# [1]..[5] is how DCS names the numpad keys; its hotkeys know only "Ctrl", so left Ctrl works as well as right
+ACTIONS = (("toggle", "Пуск и стоп", "Ctrl+[1]"), ("next", "Следующий пролёт", "Ctrl+[2]"),
+           ("prev", "Предыдущий пролёт", "Ctrl+[3]"), ("faster", "Быстрее", "Ctrl+[4]"),
+           ("slower", "Медленнее", "Ctrl+[5]"))
 _NAMED = {"up": "up", "down": "down", "left": "left", "right": "right", "home": "home", "end": "end"}
 
 
@@ -295,9 +296,14 @@ def dcs_key(text: str) -> str:
     """«Ctrl+Shift+Up» из поля ввода -> запись DCS «Ctrl+Shift+up»; пусто, если такую клавишу DCS не назначить."""
     *mods, key = str(text).strip().split("+")
     mods = [m.capitalize() for m in mods]
+    pad = "Num" in mods and len(key) == 1 and key.isdigit()          # Qt's way to write a numpad key
+    if pad:
+        mods, key = [m for m in mods if m != "Num"], f"[{key}]"
     if any(m not in ("Ctrl", "Shift", "Alt") for m in mods) or len(set(mods)) != len(mods):
         return ""
-    if len(key) == 1 and key.isascii() and key.isalnum():
+    if re.fullmatch(r"\[[0-9]\]", key):
+        pass
+    elif len(key) == 1 and key.isascii() and key.isalnum():
         key = key.upper()
     elif re.fullmatch(r"[Ff]([1-9]|1[0-2])", key):
         key = key.upper()
@@ -306,6 +312,11 @@ def dcs_key(text: str) -> str:
     else:
         return ""
     return "+".join([m for m in ("Ctrl", "Alt", "Shift") if m in mods] + [key])
+
+
+def shown(key: str) -> str:
+    """«Ctrl+[1]» -> «Ctrl+Num+1» for the screen and the key field."""
+    return re.sub(r"\[([0-9])\]", r"Num+\1", key)
 
 
 def load_keys() -> dict:

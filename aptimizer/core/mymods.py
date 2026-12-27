@@ -56,6 +56,7 @@ class Latest:
     version: str
     assets: dict        # ключ мода -> (url, sha256)
     published: str = ""     # время релиза (ISO, UTC)
+    esp: bool = False       # выбрана сборка с ESP
 
 
 def _read(p: Path) -> str:
@@ -104,12 +105,30 @@ def latest() -> Latest:
         data = releases.latest(REPO)
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ModsError(f"Сеть: {e}") from None
-    assets = {}
-    for a in data.get("assets", []):
-        for m in MODS.values():
-            if a.get("name") == m.asset and str(a.get("digest")).startswith("sha256:"):
-                assets[m.key] = (a["browser_download_url"], a["digest"][7:])
-    return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets, str(data.get("published_at") or ""))
+    files = {a.get("name"): a for a in data.get("assets", []) if str(a.get("digest")).startswith("sha256:")}
+    assets, esp = {}, False
+    for m in MODS.values():
+        name, full = edition(m.asset, files)
+        if name in files:
+            assets[m.key] = (files[name]["browser_download_url"], files[name]["digest"][7:])
+            esp = esp or full
+    return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets, str(data.get("published_at") or ""), esp)
+
+
+def edition(asset: str, names) -> tuple[str, bool]:
+    """Имя файла релиза для этого уровня доступа и признак «с ESP»."""
+    full = asset[:-4] + "_ESP.zip"
+    return (full, True) if full in names and gate.esp() else (asset, False)
+
+
+def has_esp(script: Path) -> bool:
+    """В обычной сборке вместо скрипта полёта лежит пустая заглушка."""
+    return script.is_file() and script.stat().st_size > 1000
+
+
+def needs_esp(user: Path, rel: Latest) -> bool:
+    """Доступ позволяет ESP, а стоит сборка без него."""
+    return rel.esp and bool(installed(user)) and not has_esp(user / "Scripts" / "iPhoneEsp.lua")
 
 
 def fetch(url: str, sha256: str, dest: Path) -> None:

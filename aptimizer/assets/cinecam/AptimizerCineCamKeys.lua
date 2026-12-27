@@ -6,8 +6,8 @@ local ok, err = pcall(function()
 	local lfs = require("lfs")
 	local dir = lfs.writedir() .. "Config/AptimizerCineCam/"
 	local KEYS = {
-		{"toggle", "Ctrl+Shift+P"}, {"next", "Ctrl+Shift+N"}, {"prev", "Ctrl+Shift+M"},
-		{"faster", "Ctrl+Shift+U"}, {"slower", "Ctrl+Shift+J"},
+		{"toggle", "Ctrl+[1]"}, {"next", "Ctrl+[2]"}, {"prev", "Ctrl+[3]"},
+		{"faster", "Ctrl+[4]"}, {"slower", "Ctrl+[5]"},
 	}
 	local DCS = require("DCS")
 	local Window, Skin = require("Window"), require("Skin")

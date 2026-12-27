@@ -28,10 +28,12 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
     def phones():
         have = [k for k in mymods.MODS if k in mymods.installed(user)]
         if have:
-            new = mymods.latest().version
+            rel = mymods.latest()
+            upgrade = mymods.needs_esp(user, rel)
             for key in have:
-                old = mymods.version(user, key)
-                if old and new and updater.vkey(new) > updater.vkey(old):
+                old, new = mymods.version(user, key), rel.version
+                if old and new and (updater.vkey(new) > updater.vkey(old) or upgrade and updater.vkey(new) == updater.vkey(old)):
+                    new += " ESP" if upgrade else ""
                     name = "iPhone Duo — F-15C" if key == "f15" else "iPhone Duo — MiG-29A"
                     found.append(("phone_" + key, name, old, new, "phone_" + key))
 
@@ -47,8 +49,10 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
 
     def pixel_phone():
         if pixel.installed(user):
-            old, new = pixel.version(user), pixel.latest().version
-            if old and new and updater.vkey(new) > updater.vkey(old):
+            rel = pixel.latest()
+            old, new, upgrade = pixel.version(user), rel.version, pixel.needs_esp(user, rel)
+            if old and new and (updater.vkey(new) > updater.vkey(old) or upgrade and updater.vkey(new) == updater.vkey(old)):
+                new += " ESP" if upgrade else ""
                 found.append(("pixel", "Google Pixel 11 Pro", old, new, "pixel"))
 
     def paint():
