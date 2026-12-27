@@ -221,24 +221,37 @@ def legacy_mods(legacy: Path | None, storage: Path | None, game_user: Path | Non
     found = sorted((d for d in legacy.iterdir() if d.is_dir()), key=lambda p: p.name.lower())
     if same(legacy, storage) or same(legacy, storage / "Mods"):
         # здесь лежит и своё: берём только папки, явно похожие на «мод в обёртке»
-        found = [d for d in found if d.name.lower() not in CATEGORIES | {"mods", "liveries"} and _wrapped(d)]
-    return found
+        return [d for d in found if d.name.lower() not in CATEGORIES | {"mods", "liveries"} and _wrapped(d)]
+    out: list[Path] = []
+    for d in found:                                          # «aircraft», «tech» внутри прежней папки: разбираем по модам
+        if d.name.lower() in CATEGORIES and not (d / "entry.lua").is_file() and not _is_link(d):
+            out += sorted((x for x in d.iterdir() if x.is_dir()), key=lambda p: p.name.lower())
+        else:
+            out.append(d)
+    return out
 
 
 def organize(legacy: Path, storage: Path, sg_mods: Path | None, enabled: set[str]):
     """Переносит прежнюю раскладку в Mods\\<категория>\\<мод>. Возвращает (сколько, [(имя, причина)])."""
-    done, problems = 0, []
+    done, problems, categories = 0, [], set()
     for folder in legacy_mods(legacy, storage, sg_mods.parent if sg_mods else None):
+        category = folder.parent.name if folder.parent != legacy else ""
+        if category:
+            categories.add(folder.parent)
         if folder.name in enabled:
             problems.append((folder.name, "Сначала выключите мод"))
             continue
         try:
-            place(folder, storage, sg_mods)
+            if category and (folder / "entry.lua").is_file():
+                transfer(folder, storage / "Mods" / category / folder.name, move=True)
+            else:
+                place(folder, storage, sg_mods)
             done += 1
         except (StorageError, OSError) as e:
             problems.append((folder.name, str(e)))
-    try:
-        legacy.rmdir()                                      # только если опустела
-    except OSError:
-        pass
+    for d in [*categories, legacy]:
+        try:
+            d.rmdir()                                       # только если опустела
+        except OSError:
+            pass
     return done, problems
