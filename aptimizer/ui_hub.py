@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QMessageBox
 
-from .core import an225, cinecam, gate, hangar, lights, liveries, mymods, pixel, smoke, sonicboom
+from .core import an225, cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, order, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -20,6 +20,7 @@ APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),
         ("pixel", "pixel", "Google Pixel 11 Pro"),
+        ("rah66", "apache", "RAH-66 Comanche"),
         ("an225", "library", "AN-225 Mriya"),
         ("tbirds", "f15", "Thunderbirds 2027"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
@@ -74,6 +75,8 @@ def installed(cfg: Config, key: str) -> bool:
         return bool(liveries.installed(cfg.user))
     if key == "pixel":
         return bool(pixel.installed(cfg.user))
+    if key == "rah66":
+        return bool(rah66.installed(cfg.user))
     if key == "an225":
         return bool(an225.installed(cfg.user))
     if key.startswith("lights"):
@@ -90,6 +93,8 @@ def version(cfg: Config, key: str) -> str:
         return liveries.version(cfg.user)
     if key == "pixel":
         return pixel.version(cfg.user)
+    if key == "rah66":
+        return rah66.version(cfg.user)
     if key == "an225":
         return an225.version(cfg.user)
     if key.startswith("lights"):
@@ -111,6 +116,8 @@ def apply(cfg: Config, key: str, on: bool) -> None:
         liveries.install(user, key, liveries.latest()) if on else liveries.remove(user)
     elif key == "pixel":
         pixel.install(user, "pixel", pixel.latest()) if on else pixel.remove(user)
+    elif key == "rah66":
+        rah66.install(user, key, rah66.latest()) if on else rah66.remove(user)
     elif key == "an225":
         an225.install(user, key, an225.latest()) if on else an225.remove(user)
     elif key == "cinecam":
@@ -246,6 +253,12 @@ class ApachePage(QWidget):
         h.addSpacing(14)
         h.addWidget(self.all)
         h.addStretch()
+        self.sort = QComboBox()
+        for mode, text in order.MODES:
+            self.sort.addItem(text, mode)
+        self.sort.setCurrentIndex(max(0, self.sort.findData(cfg.mods_sort)))
+        self.sort.activated.connect(self.picked_sort)
+        h.addWidget(self.sort)
         h.addWidget(self.on_btn)
         h.addWidget(self.off_btn)
         v.addLayout(h)
@@ -276,6 +289,8 @@ class ApachePage(QWidget):
                 continue
             if key in lights.MODS and lights.MODS[key].repo == lights.VIP_REPO and not gate.allows("vip"):
                 continue
+            if key == "rah66" and not gate.allows("vip"):       # только VIP и администратор
+                continue
             if key == "an225" and not gate.allows("vip"):       # только VIP и администратор
                 continue
             have = installed(self.cfg, key)
@@ -291,9 +306,9 @@ class ApachePage(QWidget):
             card.clicked.connect(lambda _=False, c=card: self.opened.emit("garlands", c))
             self.cards["garlands"] = card
         self.lay.insertWidget(0, holder)
-        self.columns = 0
-        self.arrange()
+        self.resort()
         self.count()
+        self.gather()
         if "sonicboom" in self.cards and not self.asked:       # картинку берём из репозитория автора
             self.asked = True
             run_async(thumbs.sonicboom, self.got_picture)
@@ -301,6 +316,29 @@ class ApachePage(QWidget):
     def got_picture(self, path, _err):
         if path and "sonicboom" in self.cards:
             self.cards["sonicboom"].set_picture(QPixmap(str(path)))
+
+    def picked_sort(self, _index):
+        self.cfg.mods_sort = self.sort.currentData()
+        self.cfg.save()
+        self.resort()
+        self.gather()
+
+    def gather(self):
+        """Даты релизов и популярность приходят из сети: порядок поправим, когда ответят."""
+        mode, keys = self.cfg.mods_sort, list(self.boxes)
+        if mode != "name":
+            run_async(lambda: order.fetch(mode, keys), lambda _result, _err: self.resort())
+
+    def resort(self):
+        if not self.cards:
+            return
+        names = {k: tr(n) for k, _g, n in MINE if k in self.boxes}
+        keys = order.ordered(self.cfg.mods_sort, names) + [k for k in self.cards if k not in names]   # папка — в конце
+        for card in self.cards.values():
+            self.grid.removeWidget(card)
+        self.cards = {k: self.cards[k] for k in keys}
+        self.columns = 0
+        self.arrange()
 
     def arrange(self):
         columns = max(2, min(5, (self.sa.viewport().width() + 12) // 180))

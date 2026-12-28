@@ -81,6 +81,7 @@ class Config:
     lang: str = "en"
     theme: str = "dark"     # dark — тактильная, light — монохромная
     mods_tried: dict = field(default_factory=dict)     # что уже обновляли само: по одному разу на версию
+    mods_sort: str = "new"      # порядок карточек модов: new / popular / name
     access_note_seen: bool = False     # карточку про доступ к модам сами показываем один раз
     auto_update: bool = True   # ставить новые версии при запуске
     update_tried: str = ""      # версию, которую уже пробовали ставить сами, не пробуем снова (без зацикливания)
