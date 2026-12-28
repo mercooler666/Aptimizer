@@ -19,7 +19,6 @@ BUILT_IN = {
     "emptyhangar": "Пустой ангар входит в Aptimizer и обновляется вместе с ним.",
     "smoke": "Дымогенератор входит в Aptimizer и обновляется вместе с ним.",
 }
-OWN_TEXT = {"an225": "AN-225 Mriya 2.0: транспортный самолёт, бот и летабельный."}
 KEYS = tuple(REPOS) + tuple(BUILT_IN)
 
 
@@ -28,7 +27,7 @@ def news(key: str) -> tuple[str, str, str]:
     if key in BUILT_IN:
         return "", "", tr(BUILT_IN[key])
     data = releases.latest(REPOS[key])
-    body = OWN_TEXT.get(key) or str(data.get("body") or "").replace("\r", "").strip()
+    body = str(data.get("body") or "").replace("\r", "").strip()
     version = str(data.get("tag_name", "")).rsplit("-v", 1)[-1].lstrip("vV")
     return version, releases.local_time(data.get("published_at") or ""), body
 
