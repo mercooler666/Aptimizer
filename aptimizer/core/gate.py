@@ -12,6 +12,7 @@ import json
 import urllib.error
 import urllib.request
 
+from .. import __version__
 from . import secret
 from .config import data_dir
 
@@ -25,6 +26,8 @@ RANK = {"basic": 0, "premium": 1, "vip": 2, "admin": 3}
 TITLES = {"basic": "Базовый", "premium": "Premium", "vip": "VIP", "admin": "Админ"}
 KEY_HEADER = "X-Mods-Key"
 TOKEN_HEADER = "X-Mods-Token"
+VERSION_HEADER = "X-Aptimizer-Version"     # сервер не отдаёт моды слишком старым версиям
+OLD = "Эта версия Aptimizer устарела: обновите её, чтобы скачивать моды."
 NO_KEY = "Нет доступа к модам: войдите в аккаунт в Настройках."
 
 
@@ -98,7 +101,7 @@ def forget() -> None:
 
 
 def _call(path: str, body: dict | None = None, token: str = "") -> dict:
-    head = {"user-agent": "Aptimizer", "content-type": "application/json"}
+    head = {"user-agent": "Aptimizer", "content-type": "application/json", VERSION_HEADER: __version__}
     if token:
         head[TOKEN_HEADER] = token
     request = urllib.request.Request(URL + path, None if body is None else json.dumps(body).encode(), head)

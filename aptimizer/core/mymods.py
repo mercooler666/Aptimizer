@@ -136,6 +136,7 @@ def fetch(url: str, sha256: str, dest: Path) -> None:
     if gate.owns(url):                  # ключ уходит только нашему серверу и не переносится при перенаправлении
         if not gate.headers() and "/v1/liveries/" not in url:     # ливреи доступны без аккаунта
             raise ModsError(gate.NO_KEY)
+        request.add_unredirected_header(gate.VERSION_HEADER, gate.__version__)
         for name, value in gate.headers().items():
             request.add_unredirected_header(name, value)
     try:
@@ -148,6 +149,8 @@ def fetch(url: str, sha256: str, dest: Path) -> None:
         if gate.owns(url) and e.code == 403:
             raise ModsError("Вашего уровня доступа не хватает для этого мода." if gate.level() != "basic"
                             else "Ключ доступа не подходит или отозван.") from None
+        if gate.owns(url) and e.code == 426:
+            raise ModsError(gate.OLD) from None
         if gate.owns(url) and e.code == 429:
             raise ModsError("Слишком много попыток. Подождите минуту.") from None
         raise ModsError(f"Сеть: {e}") from None
