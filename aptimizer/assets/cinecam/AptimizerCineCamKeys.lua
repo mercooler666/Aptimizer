@@ -34,6 +34,7 @@ local ok, err = pcall(function()
 			local key = type(mine[word]) == "string" and mine[word] or k[2]
 			pcall(panel.addHotKeyCallback, panel, key, function() if my == gen then send(word) end end)
 		end
+		panel:setHasCursor(false)      -- a window kept visible for hotkeys must not bring the mouse cursor
 		panel:setVisible(true)
 	end
 	DCS.setUserCallbacks({
