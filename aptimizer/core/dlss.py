@@ -21,6 +21,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import transfers
 from .config import Config, data_dir
 from .vrsoft import _file_version
 
@@ -185,13 +186,15 @@ def download(v: Version, progress=None, cancelled=lambda: False) -> Path:
             with urllib.request.urlopen(req, timeout=60) as resp, open(zpath, "wb") as out:
                 total = int(resp.headers.get("content-length") or r.get("zip_file_size") or 0)
                 done = 0
-                while chunk := resp.read(1 << 18):
-                    if cancelled():
-                        raise Cancelled()
-                    out.write(chunk)
-                    done += len(chunk)
-                    if progress and total:
-                        progress(min(100, done * 100 // total))
+                with transfers.track("DLSS", total) as item:
+                    while chunk := resp.read(1 << 18):
+                        if cancelled():
+                            raise Cancelled()
+                        out.write(chunk)
+                        done += len(chunk)
+                        item.add(len(chunk))
+                        if progress and total:
+                            progress(min(100, done * 100 // total))
         except (urllib.error.URLError, TimeoutError) as e:
             raise ValueError(f"Сеть: {e}") from None
         if md5(zpath) != r["zip_md5_hash"].upper():

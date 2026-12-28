@@ -22,6 +22,7 @@ from . import wallpaper
 from . import chrome
 from .dock import Dock
 from .island import Island, Visitor
+from .ui_transfers import Downloads
 from .updates import EVERY, Toast, check as check_updates
 from .shell import Home, Sidebar, Transition, paint_background, paint_panel, snapshot, HomeBar, GlassTitle, StatusBadge
 from .ui_common import *  # noqa: F403
@@ -951,6 +952,15 @@ class UpdateBar(QPushButton):
         if self._other_tasks():
             info(self.window(), "Дождитесь окончания текущей операции и повторите.")
             return
+        if not self.release:            # новая версия вышла уже после запуска: кнопка на странице знает, а мы ещё нет
+            def found(res, err):
+                self.release = res
+                if res:
+                    self.install(confirm)
+                elif err:
+                    warn(self.window(), tr("Не удалось проверить обновления:\n{e}").format(e=tr(str(err))))
+            run_async(lambda: updater.check(__version__), found)
+            return
         rel = self.release
         if confirm and not ask(self.window(), tr("Обновить Aptimizer до версии {v}? Программа перезапустится.").format(v=rel.version)
                    + ("\n\n" + tr("Релиз от {d}").format(d=releases.local_time(rel.published)) if releases.local_time(rel.published) else "")):
@@ -1244,6 +1254,8 @@ class MainWindow(QWidget):
             self.tab_bars[folder].setFixedHeight(40)
             h.addWidget(self.tab_bars[folder])
         h.addStretch()
+        self.downloads = Downloads(self)
+        h.addWidget(self.downloads)
         h.addLayout(self._theme_switch())
         self.clock = label("", "clock")
         self.clock.setFixedHeight(40)
@@ -1306,6 +1318,7 @@ class MainWindow(QWidget):
     def raise_overlays(self):
         for widget in (self.title, self.badge, self.toast, self.access, self.visitor, self.winter, self.credit, self.version_tag, self.lights, self.island):
             widget.raise_()
+        self.downloads.panel.raise_()
 
     def show_ic(self, state):
         self.ic_state = state

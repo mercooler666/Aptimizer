@@ -18,7 +18,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import flavor, releases
+from . import flavor, releases, transfers
 
 REPO = "mercooler666/Aptimizer"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -127,11 +127,12 @@ def download(rel: Release, progress=None) -> Path:
         zpath = work / "update.zip"
         sha, done = hashlib.sha256(), 0
         try:
-            with _open(rel.url, 60) as resp, open(zpath, "wb") as out:
+            with _open(rel.url, 60) as resp, open(zpath, "wb") as out, transfers.track(f"Aptimizer {rel.version}", rel.size) as item:
                 while chunk := resp.read(1 << 18):
                     out.write(chunk)
                     sha.update(chunk)
                     done += len(chunk)
+                    item.add(len(chunk))
                     if progress and rel.size:
                         progress(min(100, done * 100 // rel.size))
         except (urllib.error.URLError, OSError) as e:

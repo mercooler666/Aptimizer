@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import cleaner, gate, releases
+from . import cleaner, gate, releases, transfers
 
 REPO = "mercooler666/iPhone-Duo-Fold-for-DCS"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -141,7 +141,7 @@ def fetch(url: str, sha256: str, dest: Path) -> None:
             request.add_unredirected_header(name, value)
     try:
         with urllib.request.urlopen(request, timeout=60) as resp, open(dest, "wb") as out:
-            shutil.copyfileobj(resp, out)
+            transfers.copy(resp, out, transfers.title(dest.name))
     except urllib.error.HTTPError as e:
         if gate.owns(url) and e.code == 401:
             gate.forget()

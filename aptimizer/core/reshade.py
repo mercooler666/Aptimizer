@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import journal, mymods
+from . import journal, mymods, transfers
 
 SITE = "https://reshade.me"
 THUMBPRINT = "589690208A5E52FB96980C4A6698F50ACD47C49F"
@@ -123,8 +123,8 @@ def download(addons: bool = False) -> tuple[str, Path]:
         url = url.replace(".exe", "_Addon.exe")
     dest = Path(tempfile.mkdtemp(prefix="aptimizer_reshade_")) / f"ReShade_Setup_{version}.exe"
     try:
-        with _open(url) as r:
-            dest.write_bytes(r.read())
+        with _open(url) as r, open(dest, "wb") as out:
+            transfers.copy(r, out, transfers.title(dest.name))
     except (urllib.error.URLError, OSError) as e:
         raise mymods.ModsError(f"Сеть: {e}") from None
     if not signed_by_author(dest):
