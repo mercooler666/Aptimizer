@@ -13,7 +13,7 @@ from .config import data_dir
 MODES = (("new", "Сначала новые"), ("popular", "Сначала популярные"), ("name", "По алфавиту"))
 # у этих модов нет своего релиза: день, когда карточка появилась в приложении
 ADDED = {"cinecam": "2026-12-26", "emptyhangar": "2026-12-26", "smoke": "2026-12-26", "sonicboom": "2026-12-26"}
-PHONES = {"phone_f15": "f15", "phone_mig29": "mig29"}
+PHONES = {"phone_f15": "f15", "phone_mig29": "mig29", "phone_tf51": "tf51"}
 TTL = 3600
 
 

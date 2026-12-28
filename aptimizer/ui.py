@@ -1032,7 +1032,7 @@ FOLDERS = {
     "mods": ("Моды", (("modsaved", "mods", "Saved Games", ""), ("modlib", "mods", "Библиотека", ""),
                       ("apache", "mods", "Apache mods", ""), ("liveries", "livery", "Ливреи", ""))),
     "apmods": ("Apache mods", (("apache_back", "mods", "← Apache mods", ""), ("phone_f15", "phone", "iPhone F-15", ""),
-                               ("phone_mig29", "phone", "MiG-29", ""), ("pixel", "phone", "Pixel 11", ""), ("rah66", "mods", "RAH-66", ""), ("an225", "mods", "AN-225", ""), ("tbirds", "f15", "Thunderbirds", ""), ("garlands", "bulb", "Гирлянды", ""),
+                               ("phone_mig29", "phone", "MiG-29", ""), ("phone_tf51", "phone", "TF-51D", ""), ("pixel", "phone", "Pixel 11", ""), ("rah66", "mods", "RAH-66", ""), ("an225", "mods", "AN-225", ""), ("tbirds", "f15", "Thunderbirds", ""), ("garlands", "bulb", "Гирлянды", ""),
                                ("cinecam", "camera", "Камера", ""),
                                ("emptyhangar", "hangar", "VR-меню", ""), ("smoke", "clean", "Дым", ""),
                                ("sonicboom", "game", "SonicBoom3D", ""))),
@@ -1061,7 +1061,7 @@ GROUPS = (
                     ("clean:tracks", "replay", "Повторы", "Отметит только повторы"), ("clean:" + SHADERS, "spark", "Шейдеры", "Отметит только шейдеры"))),
     ("Моды", 3, (("modsaved", "saved", "Saved Games", "Установленные моды"), ("modlib", "library", "Библиотека", "Включение и выключение"),
                  ("apache", "apache", "Apache mods", "Мои моды"), ("liveries", "livery", "Ливреи", "Копирование и перенос"),
-                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"), ("tbirds", "f15", "Thunderbirds", 'Thunderbirds 2027 — F-15C'),
+                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"), ("phone_tf51", "f15", "TF-51D", "iPhone Duo — TF-51D Mustang"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"), ("tbirds", "f15", "Thunderbirds", 'Thunderbirds 2027 — F-15C'),
                  ("garlands", "bulb", "Гирлянды", "IC: может не пройти"), ("cinecam", "video", "Камера", "Пролёты и кривые"),
                  ("emptyhangar", "vr", "VR-меню", "Меню в VR без ангара"))),
     ("Ангар", 2, (("controls", "gamepad", "Управление", "Экспорт и импорт биндов"), ("presets", "sliders", "Пресеты", "Настройки графики"),
@@ -1131,7 +1131,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "garlands": GarlandPage(self.cfg), **{k: MyModPage(self.cfg, k) for k in ("lights_su25", "lights_fa18c", "lights_superhornet")}, "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "pixel": MyModPage(self.cfg, "pixel"), "rah66": MyModPage(self.cfg, "rah66"), "an225": MyModPage(self.cfg, "an225"), "tbirds": MyModPage(self.cfg, "tbirds"),
+        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "garlands": GarlandPage(self.cfg), **{k: MyModPage(self.cfg, k) for k in ("lights_su25", "lights_fa18c", "lights_superhornet")}, "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "phone_tf51": MyModPage(self.cfg, "tf51"), "pixel": MyModPage(self.cfg, "pixel"), "rah66": MyModPage(self.cfg, "rah66"), "an225": MyModPage(self.cfg, "an225"), "tbirds": MyModPage(self.cfg, "tbirds"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),

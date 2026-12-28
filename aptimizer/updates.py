@@ -34,7 +34,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
                 old, new = mymods.version(user, key), rel.version
                 if old and new and (updater.vkey(new) > updater.vkey(old) or upgrade and updater.vkey(new) == updater.vkey(old)):
                     new += " ESP" if upgrade else ""
-                    name = "iPhone Duo — F-15C" if key == "f15" else "iPhone Duo — MiG-29A"
+                    name = {"f15": "iPhone Duo — F-15C", "tf51": "iPhone Duo — TF-51D", "mig29": "iPhone Duo — MiG-29A"}[key]
                     found.append(("phone_" + key, name, old, new, "phone_" + key))
 
     def garlands():

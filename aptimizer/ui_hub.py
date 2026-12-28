@@ -19,6 +19,7 @@ APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено
         ("liveries", "livery", "Ливреи", "Копирование и перенос"))
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),
+        ("phone_tf51", "f15", "iPhone Duo — TF-51D"),
         ("pixel", "pixel", "Google Pixel 11 Pro"),
         ("rah66", "apache", "RAH-66 Comanche"),
         ("an225", "library", "AN-225 Mriya"),
@@ -29,7 +30,7 @@ MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iP
         ("lights_superhornet", "bulb", "Гирлянда Super Hornet"),
         ("cinecam", "video", "Кинокамера"), ("emptyhangar", "vr", "Пустой ангар"),
         ("smoke", "smoke", "Дымогенератор"), ("sonicboom", "boom", "SonicBoom3D"))
-_KEYS = {"phone_f15": "f15", "phone_mig29": "mig29"}
+_KEYS = {"phone_f15": "f15", "phone_mig29": "mig29", "phone_tf51": "tf51"}
 
 
 class HubPage(QWidget):
