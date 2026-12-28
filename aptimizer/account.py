@@ -41,6 +41,18 @@ class AccountBox(QWidget):
         for w in (self.name, self.password, self.enter, self.join, self.leave):
             row.addWidget(w, 1 if isinstance(w, QLineEdit) else 0)
         v.addLayout(row)
+        self.views = QWidget()
+        roles = QHBoxLayout(self.views)
+        roles.setContentsMargins(0, 0, 0, 0)
+        roles.addWidget(label("Смотреть как:", "muted"))
+        self.role = {}
+        for name in ("admin", "vip", "premium", "basic"):
+            b = self.role[name] = QPushButton(gate.TITLES[name])
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, n=name: self.view_as(n))
+            roles.addWidget(b)
+        roles.addStretch()
+        v.addWidget(self.views)
         self.rules = label("Нет аккаунта? Придумайте логин (3–32 символа: латиница, цифры, _ . -) и пароль не короче 10 символов и нажмите «Регистрация».", "muted", True)
         v.addWidget(self.rules)
         keys = QHBoxLayout()
@@ -61,6 +73,14 @@ class AccountBox(QWidget):
         for w in (self.name, self.password, self.enter, self.join, self.rules):
             w.setVisible(not s)
         self.leave.setVisible(bool(s))
+        self.views.setVisible(gate.real_level() == "admin")
+        for name, b in self.role.items():
+            b.setChecked(name == gate.level())
+
+    def view_as(self, name):
+        gate.set_view(name)
+        self.render()
+        self.changed.emit()
 
     def showEvent(self, e):
         super().showEvent(e)

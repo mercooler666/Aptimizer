@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import random
 
-from PySide6.QtCore import QEvent, QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import QEvent, QEasingCurve, QPoint, QPropertyAnimation, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import QAbstractButton, QFrame, QGridLayout, QHBoxLayout, QLayout, QPushButton, QVBoxLayout, QWidget
 
@@ -500,6 +500,37 @@ class Home(QWidget):
             folder, self.folder = self.folder, None
             folder.hide()
             folder.deleteLater()
+
+    def snap_target(self, pos, size) -> tuple | None:
+        """(угол значка в координатах главной, сторона значка) для клетки под курсором; None — вне сетки."""
+        if (self.folder and self.folder.isVisible()) or not self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
+            return None
+        cw, ch, left, columns, rows = self.metrics()
+        col, up = self.cell_at(pos)
+        if (col, up) not in self.spots:
+            col, up = self.free_cell((col, up))
+        bottom = self.panel.height() - 8 - (self.size_px + 36)
+        corner = QPoint(left + col * cw + (cw - size.width()) // 2, bottom - up * ch)
+        return self.panel.mapTo(self, corner), self.size_px
+
+    def settle(self, tile, pos, landed) -> None:
+        """Отпустили значок: раскладка меняется, а он плавно доезжает из-под курсора на своё место."""
+        index = tile.property("item")
+        in_folder = self.folder and self.folder.isAncestorOf(tile)
+        name = None if in_folder or index is None else homegrid.ident(self.items[index])
+        self.drop(tile, pos)
+        if name is None:
+            return
+        for item, moved in zip(self.items, self.tiles):
+            if homegrid.ident(item) == name:
+                slide = QPropertyAnimation(moved, b"pos", moved)
+                slide.setDuration(240)
+                slide.setEasingCurve(QEasingCurve.OutBack)
+                slide.setStartValue(self.panel.mapFrom(self, landed))
+                slide.setEndValue(moved.pos())
+                moved.raise_()
+                slide.start(QPropertyAnimation.DeleteWhenStopped)
+                return
 
     def drop(self, tile, pos):
         """pos — глобальная точка, где отпустили значок."""

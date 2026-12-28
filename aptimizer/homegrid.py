@@ -163,7 +163,7 @@ class FolderTile(tiles.GlassTile):
 
 
 class Trash(QWidget):
-    """Крестик наверху, пока значок тащат: отпустить на него — убрать ярлык."""
+    """Корзина наверху, пока значок тащат: отпустить на неё — убрать ярлык (мод — удалить)."""
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -174,20 +174,43 @@ class Trash(QWidget):
 
     def paintEvent(self, _):
         p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-        centre = QPointF(self.width() / 2, 34)
-        radius = 33 if self.hot else 28
-        p.setPen(QPen(QColor(255, 255, 255, 190), 1.5))
-        p.setBrush(QColor(255, 69, 58, 255 if self.hot else 200))
-        p.drawEllipse(centre, radius, radius)
-        p.setPen(QPen(QColor("white"), 4, Qt.SolidLine, Qt.RoundCap))
-        for dx in (-10, 10):
-            p.drawLine(centre + QPointF(-dx, -10), centre + QPointF(dx, 10))
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+        size = 62 if self.hot else 50
+        pm = tiles.icon_pixmap("trash", size, self.hot, self.devicePixelRatioF())
+        p.drawPixmap(QPointF((self.width() - size) / 2 - 8, 34 - size / 2 - 8), pm)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(0, 0, 0, 170))
-        p.drawRoundedRect(QRectF(24, 70, self.width() - 48, 22), 11, 11)
+        p.setBrush(QColor(255, 69, 58, 235) if self.hot else QColor(0, 0, 0, 170))
+        p.drawRoundedRect(QRectF(16, 70, self.width() - 32, 22), 11, 11)
         p.setPen(QColor("white"))
-        p.drawText(QRectF(24, 70, self.width() - 48, 22), Qt.AlignCenter, tr("Удалить"))
+        p.drawText(QRectF(16, 70, self.width() - 32, 22), Qt.AlignCenter, tr("Удалить"))
+
+
+class Slot(QWidget):
+    """Клетка, в которую притягивается значок."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.hide()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        dark = theme.NAME == "dark"
+        path = tiles.squircle(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5))
+        p.fillPath(path, QColor(255, 255, 255, 34) if dark else QColor(20, 24, 34, 26))
+        p.strokePath(path, QPen(QColor(255, 255, 255, 170) if dark else QColor(20, 24, 34, 110), 1.6))
+
+
+def pull(raw: QPointF, target: QPointF, reach: float) -> tuple:
+    """Магнит: чем ближе к цели, тем сильнее тянет, а совсем рядом значок «прилипает». Возвращает (точка, прилип)."""
+    d = math.hypot(raw.x() - target.x(), raw.y() - target.y())
+    if d >= reach:
+        return raw, False
+    if d <= reach * 0.45:
+        return target, True
+    k = (reach - d) / (reach * 0.55)                 # 0 на краю поля, 1 у зоны прилипания
+    return raw + (target - raw) * (k * k), False
 
 
 class DragSort(QObject):
@@ -196,7 +219,7 @@ class DragSort(QObject):
     def __init__(self, home):
         super().__init__(home)
         self.home, self.tile, self.start, self.ghost = home, None, QPoint(), None
-        self.trash = None
+        self.trash = self.slot = None
 
     def eventFilter(self, tile, e):
         kind = e.type()
@@ -208,15 +231,15 @@ class DragSort(QObject):
                 return False
             if self.ghost is None:
                 self.lift(tile)
-            self.ghost.move(self.home.mapFromGlobal(pos) - QPoint(self.ghost.width() // 2, 30))
-            self.trash.hot = self.over_trash(pos)
-            self.trash.update()
+            self.follow(pos)
             return True
         elif kind == QEvent.MouseButtonRelease and e.button() == Qt.LeftButton:
             self.tile = None
             if self.ghost is not None:
+                landed = self.ghost.pos()
                 self.ghost.deleteLater()
                 self.ghost = None
+                self.slot.hide()
                 tile.setGraphicsEffect(None)
                 tile.setDown(False)                         # без этого отпускание считалось бы щелчком
                 over = self.over_trash(e.globalPosition().toPoint())
@@ -224,20 +247,41 @@ class DragSort(QObject):
                 if over:
                     self.home.discard(tile)
                 else:
-                    self.home.drop(tile, e.globalPosition().toPoint())
+                    self.home.settle(tile, e.globalPosition().toPoint(), landed)
                 return True
         return False
 
     def over_trash(self, pos) -> bool:
-        return self.trash.geometry().contains(self.home.mapFromGlobal(pos))
+        return self.trash.geometry().adjusted(-36, -22, 36, 36).contains(self.home.mapFromGlobal(pos))
+
+    def follow(self, pos):
+        """Значок под курсором; корзина и клетки сетки притягивают его."""
+        cursor = self.home.mapFromGlobal(pos)
+        raw = QPointF(cursor - QPoint(self.ghost.width() // 2, 30))
+        self.trash.hot = self.over_trash(pos)
+        self.trash.update()
+        target = None if self.trash.hot else self.home.snap_target(pos, self.ghost.size())
+        if self.trash.hot:
+            self.slot.hide()
+            at = QPointF(self.trash.x() + (self.trash.width() - self.ghost.width()) / 2, self.trash.y() + 6)
+        elif target is not None:
+            spot, side = target
+            at, stuck = pull(raw, QPointF(spot), side * 0.9)
+            self.slot.setGeometry(spot.x() + (self.ghost.width() - side - 10) // 2, spot.y() - 3, side + 10, side + 10)
+            self.slot.setVisible(True)
+        else:
+            self.slot.hide()
+            at = raw
+        self.ghost.move(at.toPoint())
 
     def lift(self, tile):
         if self.trash is None:
-            self.trash = Trash(self.home)
+            self.trash, self.slot = Trash(self.home), Slot(self.home)
         self.trash.hot = False
         self.trash.move((self.home.width() - self.trash.width()) // 2, 22)
         self.trash.show()
         self.trash.raise_()
+        self.slot.raise_()
         self.ghost = QLabel(self.home)
         self.ghost.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.ghost.setStyleSheet("background: transparent;")

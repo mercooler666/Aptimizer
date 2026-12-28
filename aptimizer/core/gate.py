@@ -23,7 +23,7 @@ MODS = {"mercooler666/iPhone-Duo-Fold-for-DCS": "iphone", "mercooler666/Christma
         "mercooler666/ChristmasLights-VIP-for-DCS": "garlands",
         "mercooler666/AN-225-Mriya-for-DCS": "an225",
         "mercooler666/Thunderbirds-2027-F-15C": "liveries"}
-NEED = {"garlands": "vip", "an225": "vip", "rah66": "basic", "iphone": "premium", "lights": "premium", "pixel": "vip", "liveries": "basic"}     # пока сервер не сказал иного
+NEED = {"garlands": "vip", "an225": "vip", "rah66": "premium", "iphone": "premium", "lights": "premium", "pixel": "vip", "liveries": "basic"}     # пока сервер не сказал иного
 RANK = {"basic": 0, "premium": 1, "vip": 2, "admin": 3}
 TITLES = {"basic": "Базовый", "premium": "Premium", "vip": "VIP", "admin": "Админ"}
 KEY_HEADER = "X-Mods-Key"
@@ -75,7 +75,22 @@ def session() -> dict:
     return data if isinstance(data, dict) and data.get("token") else {}
 
 
+_view = ""      # админ проверяет лаунчер глазами другого уровня; живёт только до закрытия программы
+
+
+def set_view(name: str) -> None:
+    """Только для администратора и только вниз: права на сервере от этого не меняются."""
+    global _view
+    _view = name if name in RANK and name != "admin" and real_level() == "admin" else ""
+
+
 def level() -> str:
+    """Уровень, по которому лаунчер показывает и открывает разделы."""
+    real = real_level()
+    return _view if _view and real == "admin" else real
+
+
+def real_level() -> str:
     s = session()
     if s:
         return s.get("level") if s.get("level") in RANK else "basic"

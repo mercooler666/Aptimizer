@@ -7,13 +7,14 @@ import sys
 from datetime import datetime
 
 from PySide6.QtCore import QRect, QSize
+from PySide6.QtWidgets import QToolTip
 from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
 from .account import AccessNote, AccountBox, LoginPage
 from .core import gate, lights
 from . import i18n, logo, theme
 from . import __version__
-from .core import releases, updater
+from .core import dcsrun, releases, updater
 from .core import ai, boost, cleaner, collect, controls, paths, secret, system, vrsoft
 from .core.cleaner import human
 from PySide6.QtCore import QEvent
@@ -1055,6 +1056,7 @@ PARENT.update(dict.fromkeys(lights.MODS, "apmods"))       # страницы г�
 # главная: (группа, колонок, ((ключ, знак, название, подсказка), …)); ключ «clean:…» отмечает только эти пункты очистки
 SHADERS = "fxo,meta,nv_dx,nv_gl,nv_compute,nv_driver,nv_prog,d3ds"
 GROUPS = (
+    ("DCS World", 1, (("dcs", "dcs", "DCS World", "Запустить DCS World: очистить кеш и поднять приоритет"),)),
     ("Очистка", 2, (("clean", "trash", "Кеши", "Кеши, скриншоты, повторы"), ("clean:shots", "photo", "Скриншоты", "Отметит только скриншоты"),
                     ("clean:tracks", "replay", "Повторы", "Отметит только повторы"), ("clean:" + SHADERS, "spark", "Шейдеры", "Отметит только шейдеры"))),
     ("Моды", 3, (("modsaved", "saved", "Saved Games", "Установленные моды"), ("modlib", "library", "Библиотека", "Включение и выключение"),
@@ -1186,6 +1188,7 @@ class MainWindow(QWidget):
         self.badge.clicked.connect(lambda: self.go("login"))
         for box in (self.pages["settings"].account, self.pages["login"].account):
             box.changed.connect(self.show_status)
+            box.changed.connect(lambda: setattr(self.pages["updates"], "checked", False))     # другой уровень — другой список
         self.show_status()
         self.lights = chrome.TrafficLights(self)
         self.visitor = Visitor(self)
@@ -1221,6 +1224,7 @@ class MainWindow(QWidget):
         self.access.opened.connect(self.go)
         QTimer.singleShot(1500, lambda: run_async(gate.refresh, lambda _r, _e: self.show_access()))
         QTimer.singleShot(2500, self.look_for_updates)
+        QTimer.singleShot(3500, self.garland_hook)
         self.updates_timer = QTimer(self, interval=EVERY, timeout=self.look_for_updates)
         self.updates_timer.start()
         self.go("home")
@@ -1475,6 +1479,14 @@ class MainWindow(QWidget):
             text = f"{days[now.weekday()]}, {now.day} {months[now.month - 1]}   {text}"
         self.clock.setText(text)
 
+    def garland_hook(self) -> None:
+        """Гирлянда, поставленная прежней версией лаунчера, привезла хук в своей папке: кладём его в Scripts\\Hooks."""
+        from .core.config import backup_dir
+        try:
+            lights.ensure_hook(self.cfg.user, backup_dir("settings") / "mymods")
+        except OSError:
+            pass
+
     def look_for_updates(self):
         def done(found, _error):
             if found is not None:
@@ -1518,10 +1530,36 @@ class MainWindow(QWidget):
             self.cfg.save()
             self.access.announce()
 
+    def run_dcs(self, source=None):
+        if getattr(self, "starting_dcs", False):
+            return                                       # двойной щелчок не запускает игру дважды
+        self.starting_dcs = True
+        at = source.mapToGlobal(source.rect().center()) if source is not None else self.mapToGlobal(self.rect().center())
+        cfg = self.cfg
+
+        def done(result, error):
+            QTimer.singleShot(8000, lambda: setattr(self, "starting_dcs", False))
+            if error:
+                warn(self, str(error))
+                return
+            if result["running"]:
+                text = tr("DCS уже запущен: поднят приоритет.")
+            else:
+                text = tr("Запускаю DCS. Освобождено: {size}.").format(size=human(result["freed"]))
+                if result["shaders"]:
+                    text += "\n" + tr("Шейдеры очищены: первая загрузка будет дольше.")
+                for later in (20000, 60000):             # DCS перезапускает себя через свой лаунчер
+                    QTimer.singleShot(later, lambda: system.set_dcs_priority("high"))
+            QToolTip.showText(at, text, self, QRect(), 8000)
+        run_async(lambda: dcsrun.launch(cfg.user, cfg.game), done)
+
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""
         if key in LINKS:                                 # ярлык ведёт в браузер, страницы у него нет
             QDesktopServices.openUrl(QUrl(LINKS[key]))
+            return
+        if key == "dcs":                                 # ярлык запускает игру, страницы у него нет
+            self.run_dcs(source)
             return
         if key.startswith("clean"):
             self.pages["clean"].only = set(key.partition(":")[2].split(",")) - {""}

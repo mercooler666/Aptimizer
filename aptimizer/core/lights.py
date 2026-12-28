@@ -22,6 +22,9 @@ PAGE_URL = f"https://github.com/{REPO}"
 VIP_REPO = "mercooler666/ChristmasLights-VIP-for-DCS"
 SOURCES = ("Bazar/World/Shapes/", "CoreMods/aircraft/")      # откуда разрешено брать оригиналы
 SAVED = ("Mods/aircraft/CJS Super Hornet Mod v2.4 Core Module/",)     # то же, но в Saved Games
+# общий хук всех гирлянд (клавиша Ctrl+Shift+G): едет в папке мода, потому что лаунчеры до 0.9.54 других путей не берут
+HOOK = "Scripts/Hooks/GarlandKeys.lua"
+CARRIED = "Hooks/GarlandKeys.lua"
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,23 @@ def latest(key: str) -> Latest:
     assets = {m.key: (a["browser_download_url"], a["digest"][7:]) for a in data.get("assets", []) for m in MODS.values()
               if a.get("name") == m.asset and str(a.get("digest")).startswith("sha256:")}
     return Latest(str(data.get("tag_name", "")).lstrip("vV"), assets, str(data.get("published_at") or ""))
+
+
+def ensure_hook(user: Path, backups: Path) -> None:
+    """Общий хук стоит, пока стоит хоть одна гирлянда, которой он нужен; иначе убирается."""
+    carried = next((p for k in installed(user) if (p := _dir(user, k) / CARRIED).is_file()), None)
+    target = user / HOOK
+    if carried:
+        data = carried.read_bytes()
+        if target.is_file() and target.read_bytes() == data:
+            return
+        if target.is_file():
+            mymods._Backup(user, backups).keep(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    elif target.is_file():
+        mymods._Backup(user, backups).keep(target)
+        target.unlink()
 
 
 def _stamp(path: Path) -> list[int]:
@@ -149,6 +169,7 @@ def install(user: Path, game: Path | None, key: str, rel: Latest, backups: Path)
                     mymods._Backup(user, backups).keep(target)     # в хуке могут быть свои клавиши
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(hook)
+            ensure_hook(user, backups)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -161,3 +182,4 @@ def remove(user: Path, key: str, backups: Path) -> None:
         path = user / MODS[key].hook
         mymods._Backup(user, backups).keep(path)
         path.unlink(missing_ok=True)
+    ensure_hook(user, backups)

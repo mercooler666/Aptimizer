@@ -304,6 +304,40 @@ PACK = {"gear": "settings", "photo": "photos", "video": "camera", "camera": "cam
         "saved": "files", "pulse": "health", "download": "appstore"}
 
 
+def _dcs_art(p: QPainter, r: QRectF) -> None:
+    """Значок запуска DCS: небо, инверсионный след и самолёт, в духе значков iOS. Свой рисунок, не логотип игры."""
+    sky = QLinearGradient(r.topLeft(), r.bottomRight())
+    for at, colour in ((0, "#5cc8ff"), (0.55, "#1b6fe0"), (1, "#0a1f5c")):
+        sky.setColorAt(at, QColor(colour))
+    p.fillRect(r, sky)
+    p.save()
+    p.translate(r.center().x(), r.top() + r.height() * 0.43)
+    p.rotate(45)
+    k = r.width() / 100.0
+    p.scale(k, k)
+    trail = QLinearGradient(0, 14, 0, 62)
+    trail.setColorAt(0, QColor(255, 255, 255, 170))
+    trail.setColorAt(1, QColor(255, 255, 255, 0))
+    p.setPen(Qt.NoPen)
+    p.setBrush(trail)
+    for x in (-6.5, 2.5):
+        p.drawRoundedRect(QRectF(x, 20, 4, 44), 2, 2)
+    jet = QPainterPath(QPointF(0, -40))
+    for x, y in ((4, -27), (5, -10), (29, 9), (29, 15), (6, 9), (6, 17), (14, 25), (14, 29), (3, 26),
+                 (-3, 26), (-14, 29), (-14, 25), (-6, 17), (-6, 9), (-29, 15), (-29, 9), (-5, -10), (-4, -27)):
+        jet.lineTo(x, y)
+    jet.closeSubpath()
+    p.fillPath(jet.translated(1.5, 2.5), QColor(0, 20, 60, 90))
+    p.fillPath(jet, QColor("white"))
+    p.restore()
+    f = QFont()
+    f.setPixelSize(max(7, int(r.height() * 0.2)))
+    f.setWeight(QFont.Black)
+    p.setFont(f)
+    p.setPen(QColor("white"))
+    p.drawText(QRectF(r.left(), r.top() + r.height() * 0.70, r.width(), r.height() * 0.26), Qt.AlignCenter, "DCS")
+
+
 def _packed(glyph: str, dark: bool) -> QPixmap | None:
     name = PACK.get(glyph)
     pm = QPixmap(str(PACK_DIR / f"ios18{'dark' if dark else ''}_{name}.png")) if name else QPixmap()
@@ -326,6 +360,17 @@ def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float, dark: bool | Non
     shape = squircle(r)
     for i in range(4, 0, -1):                                          # мягкая тень под плиткой
         p.strokePath(shape.translated(0, 1.5), QPen(QColor(0, 0, 0, 14), i * 1.8))
+    if glyph == "dcs":
+        p.save()
+        p.setClipPath(shape)
+        _dcs_art(p, r)
+        if hot:
+            p.fillRect(r, _white(30))
+        p.restore()
+        p.strokePath(shape, QPen(_white(36 if dark else 60), 1))
+        p.end()
+        _cache[key] = pm
+        return pm
     art = _packed(glyph, dark)
     if art is not None:
         p.setRenderHint(QPainter.SmoothPixmapTransform)
