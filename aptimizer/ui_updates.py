@@ -95,7 +95,7 @@ class UpdatesPage(QWidget):
     @staticmethod
     def allowed(target: str) -> bool:
         """Мод по уровню доступа: недоступные не пытаемся ставить при каждом запуске."""
-        repo = (mymods.REPO if target.startswith("phone_") else lights.REPO if target.startswith("lights") else
+        repo = (mymods.REPO if target.startswith("phone_") else lights.MODS[target].repo if target in lights.MODS else
                 pixel.REPO if target == "pixel" else rah66.REPO if target == "rah66" else
                 an225.REPO if target == "an225" else "")     # ливреи открыты всем
         return not repo or gate.allows(releases.need(repo))

@@ -83,8 +83,23 @@ AN225 = (
     "Куда ставится: Saved Games\\DCS\\Mods\\aircraft\\AN-225 Mriya. Прежняя папка мода уходит в Backups.",
     "Ранняя версия: эта модель в полёте пока не проверена. Картинки — рендеры, не снимки из игры.",
 )
+def _garland(*extra):
+    return ("Разноцветные лампочки по кромкам крыльев, оперения и по фюзеляжу.",
+            "Горит всегда на всех таких самолётах, которые вы видите: ни клавиш, ни скриптов.", *extra,
+            "Модели собираются из файлов вашей DCS; сами файлы игры не меняются.",
+            "Ранняя версия: в игре пока не проверено.",
+            "На серверах с проверкой целостности может не работать. Другие игроки видят огни, только если мод стоит и у них.")
+
+
 # ключ мода -> (название, подпись, картинки, пункты)
 PAGES = {
+    "lights_su25": ("Новогодняя гирлянда — Су-25", "Огни на внешней модели Су-25. Картинка — рендер, не снимок из игры.",
+                    ("lights_su25.jpg",), _garland()),
+    "lights_fa18c": ("Новогодняя гирлянда — F/A-18C", "Огни на внешней модели F/A-18C. Картинка — рендер, не снимок из игры.",
+                     ("lights_fa18c.jpg",), _garland()),
+    "lights_superhornet": ("Новогодняя гирлянда — Super Hornet", "Огни на F/A-18E, F/A-18F и EA-18G мода CJS. Картинка — рендер, не снимок из игры.",
+                           ("lights_superhornet.jpg",), _garland("Нужен установленный мод CJS Super Hornet 2.4. Его файлы не меняются и не раздаются.",
+                                                                "Нужно около 700 МБ свободного места, установка занимает до нескольких минут.")),
     "an225": ("AN-225 Mriya", "Транспортный самолёт: бот и летабельный. Доступен VIP и администратору.",
               ("an225_1.jpg", "an225_2.jpg", "an225_3.jpg", "an225_4.jpg"), AN225),
     "rah66": ("RAH-66 Comanche", "Летабельный мод вертолёта. Доступен Premium, VIP и администратору.",
@@ -107,7 +122,7 @@ PAGES = {
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
 IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
 IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
-IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH}
+IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
 
 
 class Picture(QWidget):
@@ -222,7 +237,7 @@ class MyModPage(QWidget):
 
     def locked(self) -> str:
         """Название уровня, которого не хватает, или пусто."""
-        need = releases.need(self.api.REPO)
+        need = releases.need(lights.MODS[self.key].repo if self.api is lights else self.api.REPO)
         return "" if gate.allows(need) else gate.TITLES.get(need, need)
 
     def pick(self, shots, i):
@@ -240,7 +255,7 @@ class MyModPage(QWidget):
         def done(res, err):
             self.latest = res
             self.render(str(err) if err else "")
-        run_async(self.api.latest, done)
+        run_async((lambda: lights.latest(self.key)) if self.api is lights else self.api.latest, done)
 
     def render(self, error=""):
         user = self.cfg.user
@@ -300,7 +315,7 @@ class MyModPage(QWidget):
         backups = backup_dir("settings") / "mymods"
         if self.api is lights:
             if ask(self, tr("Мод будет собран из файлов DCS и установлен в {path}. Продолжить?").format(
-                    path=user / "Mods" / "tech" / lights.MODS[self.key].folder)):
+                    path=user / "Mods" / lights.MODS[self.key].area / lights.MODS[self.key].folder)):
                 game = self.cfg.game
                 self._run(lambda: lights.install(user, game, self.key, rel, backups), "Мод установлен.")
             return

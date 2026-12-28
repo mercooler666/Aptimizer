@@ -25,6 +25,8 @@ MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iP
         ("tbirds", "f15", "Thunderbirds 2027"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
         ("lights_m2000", "bulb", "Гирлянда M-2000C"),
+        ("lights_su25", "bulb", "Гирлянда Су-25"), ("lights_fa18c", "bulb", "Гирлянда F/A-18C"),
+        ("lights_superhornet", "bulb", "Гирлянда Super Hornet"),
         ("cinecam", "video", "Кинокамера"), ("emptyhangar", "vr", "Пустой ангар"),
         ("smoke", "smoke", "Дымогенератор"), ("sonicboom", "boom", "SonicBoom3D"))
 _KEYS = {"phone_f15": "f15", "phone_mig29": "mig29"}
@@ -121,7 +123,7 @@ def apply(cfg: Config, key: str, on: bool) -> None:
     elif key == "cinecam":
         cinecam.install(user, cinecam.load(), backups) if on else cinecam.remove(user, backups)
     elif key.startswith("lights"):
-        lights.install(user, game, key, lights.latest(), backups) if on else lights.remove(user, key, backups)
+        lights.install(user, game, key, lights.latest(key), backups) if on else lights.remove(user, key, backups)
     else:
         k = _KEYS[key]
         mymods.install(user, k, mymods.latest(), backups) if on else mymods.remove(user, k, backups)
@@ -228,6 +230,7 @@ class ModCard(QAbstractButton):
 
 class ApachePage(QWidget):
     opened = Signal(str, object)
+    TITLE, GARLANDS = "Apache mods", False
 
     def __init__(self, cfg: Config):
         super().__init__()
@@ -237,7 +240,7 @@ class ApachePage(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 24, 28, 24)
         v.setSpacing(10)
-        v.addWidget(label("Apache mods", "title"))
+        v.addWidget(label(self.TITLE, "title"))
         v.addWidget(label("Наведите на мод, чтобы увидеть миниатюру, нажмите — чтобы открыть. Галочками отмечают несколько модов сразу.", "muted", True))
         h = QHBoxLayout()
         self.all = QCheckBox("Выбрать все")
@@ -276,6 +279,10 @@ class ApachePage(QWidget):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(12)
         for key, glyph, name in MINE:
+            if key.startswith("lights") != self.GARLANDS:        # гирлянды лежат в своей папке
+                continue
+            if key in lights.MODS and lights.MODS[key].repo == lights.VIP_REPO and not gate.allows("vip"):
+                continue
             if key == "rah66" and not gate.allows("premium"):    # карточку видят Premium и выше
                 continue
             if key == "an225" and not gate.allows("vip"):       # только VIP и администратор
@@ -287,6 +294,11 @@ class ApachePage(QWidget):
             card.box.toggled.connect(self.count)
             card.clicked.connect(lambda _=False, k=key, c=card: self.opened.emit(k, c))
             self.boxes[key], self.cards[key] = card.box, card
+        if not self.GARLANDS:
+            card = ModCard("garlands", "bulb", tr("Гирлянды"), tr("Все гирлянды"), False)
+            card.box.hide()                                  # это папка, а не мод
+            card.clicked.connect(lambda _=False, c=card: self.opened.emit("garlands", c))
+            self.cards["garlands"] = card
         self.lay.insertWidget(0, holder)
         self.columns = 0
         self.arrange()
@@ -362,3 +374,7 @@ class ApachePage(QWidget):
                 problems.append(str(err))
             warn(self, "\n".join(problems)) if problems else info(self, "Готово.")
         run_async(work, done)
+
+
+class GarlandPage(ApachePage):
+    TITLE, GARLANDS = "Гирлянды", True

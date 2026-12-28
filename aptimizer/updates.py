@@ -40,10 +40,10 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
     def garlands():
         have = lights.installed(user)
         if have:
-            new = lights.latest().version
-            names = {"lights_f15": "Гирлянда F-15C", "lights_c130": "Гирлянда C-130J", "lights_m2000": "Гирлянда M-2000C"}
+            names = {"lights_f15": "Гирлянда F-15C", "lights_c130": "Гирлянда C-130J", "lights_m2000": "Гирлянда M-2000C",
+                     "lights_su25": "Гирлянда Су-25", "lights_fa18c": "Гирлянда F/A-18C", "lights_superhornet": "Гирлянда Super Hornet"}
             for key in have:
-                old = lights.version(user, key)
+                old, new = lights.version(user, key), lights.latest(key).version
                 if old and new and updater.vkey(new) > updater.vkey(old):
                     found.append((key, names.get(key, key), old, new, key))
 
