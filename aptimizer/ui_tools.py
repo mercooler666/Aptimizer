@@ -302,4 +302,8 @@ class ChatPage(QWidget):
             warn(self, "\n".join(tr(e) for e in errors)) if errors else info(self, "Готово.")
             if any(a.data["do"] == "repair" for a in actions):
                 self.opened.emit("repair", None)
-        run_async(lambda: assistant.apply(cfg, actions, lambda key, on: ui_hub.apply(cfg, key, on)), done)
+        def work():
+            notes = []                              # замечания установки показываем вместе с ошибками
+            errors = assistant.apply(cfg, actions, lambda key, on: notes.append(ui_hub.apply(cfg, key, on)))
+            return errors + [n for n in notes if n]
+        run_async(work, done)

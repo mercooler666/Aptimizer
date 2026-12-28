@@ -32,6 +32,7 @@ from .ui_dlss import DlssPage
 from .ui_boost import BoostPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
+from . import ui_devlog
 from .ui_updates import UpdatesPage
 from . import widgets
 from .winter import Winter
@@ -1138,6 +1139,9 @@ class MainWindow(QWidget):
                       "controls": ControlsPage(self.cfg),
                       "presets": PresetsPage(self.cfg), "boost": BoostPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
                       "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg), "login": LoginPage()}
+        for key in ui_devlog.KEYS:                 # у каждой карточки мода — вкладка Devlog
+            if key in self.pages:
+                self.pages[key] = ui_devlog.Tabbed(self.pages[key], key)
         self.pages["mods"].opened.connect(self.go)
         self.pages["updates"].opened.connect(self.go)
         self.pages["chat"].opened.connect(self.go)

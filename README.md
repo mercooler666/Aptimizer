@@ -19,6 +19,11 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.56
+
+- A Devlog tab on every mod page: what is new in the latest update.
+- RAH-66: two pilots are assembled into the helicopter on your PC from your own DCS AH-64D files.
+
 ## New in 0.9.21
 - Google Pixel 0.3.0 can be installed and removed: its export script and the line in Export.lua are handled for you.
 

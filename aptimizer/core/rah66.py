@@ -4,6 +4,9 @@
 """RAH-66 Comanche: мод-самолёт из релиза автора (Premium и выше), установка в Mods\\aircraft и удаление; с ним хук нашлемного прицела."""
 from __future__ import annotations
 
+import hashlib
+import json
+import lzma
 import re
 import shutil
 import tempfile
@@ -23,6 +26,9 @@ PAGE_URL = f"https://github.com/{REPO}"
 PREFIX = "Mods/aircraft/RAH-66_Comanche/"
 HOOK = "Scripts/Hooks/RAH66_HMD.lua"             # передаёт в кабину, куда смотрит лётчик
 MODS = ("rah66",)
+MODEL = PREFIX + "Shapes/RAH66_AI.edm"
+CREW = PREFIX + "crew.delta"                     # как посадить в модель пилотов из DCS самого пользователя
+CREW_SOURCE = "CoreMods/aircraft/AH-64D/Shapes/ah-64d_bl2.edm"      # только этот файл игры и разрешено читать
 
 
 @dataclass
@@ -67,7 +73,42 @@ def _keep(folder: Path) -> None:
     shutil.move(str(folder), str(dest))
 
 
-def install(user: Path, key: str, rel: Latest, backups: Path | None = None) -> None:
+def seat_crew(user: Path, game: Path | None) -> str:
+    """Собирает модель с пилотами из файла самой DCS. Пусто — пилоты на месте или не нужны, иначе почему их нет.
+
+    Сбой здесь не отменяет установку: остаётся модель без пилотов.
+    """
+    delta, model = user / CREW, user / MODEL
+    if not delta.is_file():
+        return ""
+    source = game / CREW_SOURCE if game else None
+    if not source or not source.is_file():
+        return "Пилоты не добавлены: в папке игры нет модели AH-64D. Проверьте путь к DCS в Настройках."
+    try:
+        with lzma.open(delta, "rb") as d:
+            head = json.loads(d.readline())
+            base, original = model.read_bytes(), source.read_bytes()
+            sha = lambda raw: hashlib.sha256(raw).hexdigest()
+            if head["source"] != CREW_SOURCE or sha(original) != head["original_sha256"] or sha(base) != head["base_sha256"]:
+                return "Пилоты не добавлены: модель AH-64D в вашей версии DCS отличается. Нужна новая версия мода."
+            out = bytearray()
+            for op in head["ops"]:
+                if op[0] == "i":
+                    out += d.read(op[1])
+                else:                               # "b" — из модели мода, "c" — из файла игры
+                    out += {"b": base, "c": original}[op[0]][op[1]:op[1] + op[2]]
+        if sha(out) != head["patched_sha256"]:
+            raise ValueError("result")
+        part = model.with_suffix(".part")
+        part.write_bytes(out)
+        part.replace(model)
+    except (OSError, EOFError, ValueError, KeyError, TypeError, lzma.LZMAError):
+        model.with_suffix(".part").unlink(missing_ok=True)
+        return "Пилоты не добавлены: не удалось собрать модель."
+    return ""
+
+
+def install(user: Path, key: str, rel: Latest, backups: Path | None = None, game: Path | None = None) -> str:
     _guard(user)
     if not rel.asset:
         raise ModsError("В релизе нет архива этого мода")
@@ -85,6 +126,7 @@ def install(user: Path, key: str, rel: Latest, backups: Path | None = None) -> N
                 dest = user / n
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(z.read(n))
+    return seat_crew(user, game)
 
 
 def remove(user: Path, key: str = "rah66", backups: Path | None = None) -> None:

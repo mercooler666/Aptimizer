@@ -66,12 +66,12 @@ PIXEL = (
 )
 RAH66 = (
     "Разведывательно-ударный вертолёт: управляемый и бот, внешняя модель и кабина переднего лётчика.",
-    "Три режима полёта: RAlt+1 мягкий, RAlt+2 спорт до 300 узлов, RAlt+3 спринт около 1 Маха.",
-    "5 — новый нашлемный прицел с азимутом, скоростями и горизонтом; 6 — подсветка цели для Hellfire; Q — ловушки.",
+    "Три режима полёта: RAlt+1 мягкий, RAlt+2 спорт, RAlt+3 спринт. В режимах 2 и 3 — бочка и петля: стрелку до упора и держать.",
+    "5 — нашлемный прицел; 6 — лазер, LAlt+6 — стабилизация; LAlt+7 и LAlt+8 — камера на экране EOSS; Q — ловушки; RCtrl+Enter — оси.",
     "Экраны и кнопки на их рамках нажимаются, пушка на 2048 снарядов, бортовые огни RCtrl+L, столкновения вертолётов.",
     "Для нашлемного прицела вместе с модом ставится хук Scripts\\Hooks\\RAH66_HMD.lua. G — шасси, LShift+B — отсеки.",
     "Куда ставится: Saved Games\\DCS\\Mods\\aircraft\\RAH-66_Comanche. Прежняя папка мода уходит в Backups.",
-    "Ранняя версия: новые функции 3.4 в игре ещё не проверены. Второй и третий кадр — из прежней версии.",
+    "Два пилота в кабине собираются на вашем ПК из файлов AH-64D вашей DCS. Новые функции в игре ещё не проверены.",
 )
 AN225 = (
     "Самый большой транспортный самолёт: 84 м, размах 88,4 м, шесть двигателей, 32 колеса.",
@@ -299,13 +299,13 @@ class MyModPage(QWidget):
         self.busy = True
         self.render()
 
-        def done(_res, err):
+        def done(res, err):
             self.busy = False
             self.render()
             if err:
                 warn(self, tr(str(err)))
-            else:
-                info(self, ok_text)
+            else:                                   # установка может вернуть замечание: что не добавилось
+                info(self, tr(ok_text) + ("\n\n" + tr(res) if isinstance(res, str) and res else ""))
         run_async(work, done)
 
     def install(self):
@@ -326,7 +326,8 @@ class MyModPage(QWidget):
             return
         if self.api is rah66:
             if ask(self, tr("Мод будет установлен в {path}. Продолжить?").format(path=user / rah66.PREFIX)):
-                self._run(lambda: rah66.install(user, self.key, rel), "Мод установлен.")
+                game = self.cfg.game
+                self._run(lambda: rah66.install(user, self.key, rel, game=game), "Мод установлен.")
             return
         if self.api is an225:
             if ask(self, tr("Мод будет установлен в {path}. Продолжить?").format(path=user / an225.PREFIX)):

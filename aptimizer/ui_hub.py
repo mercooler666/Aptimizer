@@ -103,8 +103,8 @@ def version(cfg: Config, key: str) -> str:
     return mymods.version(cfg.user) if key in _KEYS else ""
 
 
-def apply(cfg: Config, key: str, on: bool) -> None:
-    """Ставит (или обновляет) либо удаляет один мод."""
+def apply(cfg: Config, key: str, on: bool) -> str:
+    """Ставит (или обновляет) либо удаляет один мод. Возвращает замечание, если что-то не добавилось."""
     user, game = cfg.user, cfg.game
     backups = backup_dir("settings") / "mymods"
     if key == "emptyhangar":
@@ -118,7 +118,9 @@ def apply(cfg: Config, key: str, on: bool) -> None:
     elif key == "pixel":
         pixel.install(user, "pixel", pixel.latest()) if on else pixel.remove(user)
     elif key == "rah66":
-        rah66.install(user, key, rah66.latest()) if on else rah66.remove(user)
+        if on:
+            return rah66.install(user, key, rah66.latest(), game=game)
+        rah66.remove(user)
     elif key == "an225":
         an225.install(user, key, an225.latest()) if on else an225.remove(user)
     elif key == "cinecam":
@@ -128,6 +130,7 @@ def apply(cfg: Config, key: str, on: bool) -> None:
     else:
         k = _KEYS[key]
         mymods.install(user, k, mymods.latest(), backups) if on else mymods.remove(user, k, backups)
+    return ""
 
 
 class ModCard(QAbstractButton):
@@ -387,7 +390,9 @@ class ApachePage(QWidget):
             errors = []
             for key in keys:
                 try:
-                    apply(cfg, key, on)
+                    note = apply(cfg, key, on)
+                    if note:
+                        errors.append((key, note))
                 except Exception as e:                  # один сбой не должен обрывать остальные
                     errors.append((key, str(e)))
             return errors

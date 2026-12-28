@@ -9,10 +9,10 @@ from .core import an225, cleaner, gate, lights, mymods, pixel, rah66, releases, 
 from .ui_common import *  # noqa: F403
 
 
-def install(cfg: Config, target: str) -> None:
+def install(cfg: Config, target: str) -> str:
     """Обновляет один пункт из списка. Выполняется в фоне."""
     if target.startswith(("phone_", "pixel", "rah66", "an225", "lights", "cinecam")):
-        ui_hub.apply(cfg, target, True)
+        return ui_hub.apply(cfg, target, True)
 
 
 class UpdatesPage(QWidget):
@@ -122,7 +122,9 @@ class UpdatesPage(QWidget):
             errors, updated = [], {}
             for _page, name, _have, new, target in items:
                 try:
-                    install(self.cfg, target)
+                    note = install(self.cfg, target)
+                    if note:
+                        errors.append(f"{tr(name)}: {tr(note)}")
                     updated[target] = new
                 except Exception as e:  # noqa: BLE001 — один неудачный мод не должен останавливать остальные
                     errors.append(f"{tr(name)}: {tr(str(e).splitlines()[0] if str(e) else type(e).__name__)}")
