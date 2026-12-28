@@ -1383,3 +1383,4 @@ EN.update({'Разведывательно-ударный вертолёт: уп
 EN.update({'Сначала новые': 'Newest first', 'Сначала популярные': 'Most popular first', 'По алфавиту': 'Alphabetical'})
 EN.update({'Ранняя версия: нашлемный прицел и ловушки в игре ещё не проверены. Второй и третий кадр — из игры.': 'Early version: the helmet sight and countermeasures are not yet checked in the game. The second and third pictures are in-game shots.'})
 EN.update({'Загрузки': 'Downloads', 'Ошибка': 'Failed', 'Готово': 'Done', 'Подождите…': 'Please wait…'})
+EN.update({'Нет свободного места для виджета: уберите другой или увеличьте окно.': 'No free space for the widget: remove another one or enlarge the window.'})

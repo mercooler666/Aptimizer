@@ -342,6 +342,7 @@ class Home(QWidget):
         saved = cfg.home_order.get("cells")
         self.cells = dict(saved) if isinstance(saved, dict) else {}     # места, выбранные пользователем
         self.spots: list = []                                             # где что стоит сейчас
+        self.placed = self.blocked = None                                 # ставит слой виджетов
         self.drag = homegrid.DragSort(self)
         self.tiles: list = []
         self.folder = None
@@ -404,6 +405,8 @@ class Home(QWidget):
         bottom = self.panel.height() - 8 - (self.size_px + 36)
         for tile, (col, up) in zip(self.tiles, self.spots):
             tile.move(left + col * cw + (cw - tile.width()) // 2, bottom - up * ch)
+        if self.placed:
+            self.placed()
 
     def eventFilter(self, obj, e):
         if obj is self.panel and e.type() == QEvent.Resize:
@@ -415,6 +418,21 @@ class Home(QWidget):
         p = self.panel.mapFromGlobal(pos)
         return (max(0, min(columns - 1, (p.x() - left) // cw)),
                 max(0, min(rows - 1, (self.panel.height() - 8 - p.y()) // ch)))
+
+    def free_cell(self, spot: tuple) -> tuple:
+        """Клетка под виджетом занята: значок встаёт в ближайшую свободную."""
+        if not self.blocked:
+            return spot
+        cw, ch, left, columns, rows = self.metrics()
+        bottom = self.panel.height() - 8 - (self.size_px + 36)
+
+        def covered(col, up):
+            corner = QPoint(left + col * cw + (cw - self.size_px - 28) // 2, bottom - up * ch)
+            return self.blocked(QRect(self.panel.mapToGlobal(corner), QSize(self.size_px + 28, self.size_px + 28)))
+        if not covered(*spot):
+            return spot
+        taken = set(self.spots) | {(c, u) for c in range(columns) for u in range(rows) if covered(c, u)}
+        return homegrid.nearest(spot, taken, columns, rows)
 
     def keep(self, item, spot) -> None:
         columns = self.metrics()[3]
@@ -442,7 +460,7 @@ class Home(QWidget):
         if len(folder["apps"]) == 2:                      # в папке остался один — он занимает её место
             self.keep(next(k for k in folder["apps"] if k != key), spot)
         if self.panel.rect().contains(self.panel.mapFromGlobal(pos)):
-            self.keep(key, self.cell_at(pos))
+            self.keep(key, self.free_cell(self.cell_at(pos)))
         self.commit(items)
 
     def dissolve(self, index) -> None:
@@ -496,7 +514,7 @@ class Home(QWidget):
             return
         self.freeze()
         if dst is None:                                   # свободная клетка
-            self.keep(self.items[src], spot)
+            self.keep(self.items[src], self.free_cell(spot))
             self.commit(self.items)
             return
         local = self.tiles[dst].mapFromGlobal(pos)

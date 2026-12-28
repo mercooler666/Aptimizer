@@ -10,9 +10,9 @@ import math
 from datetime import datetime
 
 import psutil
-from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtWidgets import QMenu, QMessageBox, QWidget
 
 from . import theme
 from .ui_common import tr
@@ -21,6 +21,24 @@ SMALL, LARGE = 0.7, 2.2
 SIZES = (("Маленький", 0.8), ("Средний", 1.0), ("Большой", 1.5))
 GRIP = 24
 HOLD = 550          # мс: столько держать, чтобы открылось меню добавления
+GAP = 8             # зазор между соседями
+
+
+def free_spot(want: QRect, busy: list, area: QRect) -> QPoint | None:
+    """Ближайшее к желаемому место, где прямоугольник никого не перекрывает (как на iOS). None — места нет."""
+    w, h = want.width(), want.height()
+    right, bottom = area.width() - w, area.height() - h
+    if right < 0 or bottom < 0:
+        return None
+    xs = {want.x(), 0, right} | {r.x() - w - GAP for r in busy} | {r.x() + r.width() + GAP for r in busy}
+    ys = {want.y(), 0, bottom} | {r.y() - h - GAP for r in busy} | {r.y() + r.height() + GAP for r in busy}
+    xs = {max(0, min(x, right)) for x in xs}
+    ys = {max(0, min(y, bottom)) for y in ys}
+    for x, y in sorted(((x, y) for x in xs for y in ys), key=lambda p: (p[0] - want.x()) ** 2 + (p[1] - want.y()) ** 2):
+        spot = QRect(x, y, w, h)
+        if not any(spot.intersects(r) for r in busy):
+            return QPoint(x, y)
+    return None
 
 
 class Card(QWidget):
@@ -250,8 +268,11 @@ class Layer(QObject):
                 w.installEventFilter(self)
         if cfg.weather_widget and not any(d.get("type") == "weather" for d in cfg.widgets):
             cfg.widgets.append({"type": "weather", "x": 10, "y": 62, "s": 1.0})
+        self.settle = QTimer(self, singleShot=True, interval=0, timeout=self.reflow)   # когда раскладка устоялась
         for d in list(cfg.widgets):
             self._make(d)
+        home.placed = self.settle.start
+        home.blocked = self.covers
 
     def _make(self, d: dict):
         cls = self.kinds.get(d.get("type"))
@@ -262,12 +283,54 @@ class Layer(QObject):
         card.set_scale(float(d.get("s", 1.0)))
         card.spot = QPoint(int(d.get("x", 10)), int(d.get("y", 62)))       # желаемое место: окно бывает меньше
         card.move(card.spot)
-        card.changed.connect(lambda c=card: (setattr(c, "spot", c.pos()), self.save()))
+        card.kept = card.scale
+        card.changed.connect(lambda c=card: self.drop(c))
         card.removed.connect(self.remove)
         self.cards.append(card)
         card.show()
         card.start(True)
         return card
+
+    # ---------- чтобы никто никого не перекрывал ----------
+    def fixed(self) -> list:
+        """Значки и заголовок окна в координатах главной."""
+        home, window = self.home, self.home.window()
+        rects = [QRect(t.mapTo(home, QPoint()), t.size()) for t in getattr(home, "tiles", [])]
+        for name in ("title", "badge"):
+            w = getattr(window, name, None)
+            if w is not None and window is not home:
+                rects.append(QRect(home.mapFromGlobal(window.mapToGlobal(w.pos())), w.size()))
+        return rects
+
+    def covers(self, rect: QRect) -> bool:
+        """Для значков: занято ли это место виджетом (rect — в глобальных координатах)."""
+        local = QRect(self.home.mapFromGlobal(rect.topLeft()), rect.size())
+        return any(local.intersects(c.geometry()) for c in self.cards)
+
+    def reflow(self):
+        """Окно или значки изменились: каждый виджет ближе всего к своему месту, но ни на ком."""
+        busy = self.fixed()
+        for c in self.cards:
+            want = QRect(c.clamp(c.spot), c.size())
+            spot = free_spot(want, busy, self.home.rect())
+            c.move(want.topLeft() if spot is None else spot)          # окно слишком мало — деваться некуда
+            busy.append(c.geometry())
+
+    def drop(self, card):
+        """Виджет отпустили или изменили размер."""
+        busy = self.fixed() + [c.geometry() for c in self.cards if c is not card]
+        spot = free_spot(card.geometry(), busy, self.home.rect())
+        if spot is None:                                              # не помещается: вернуть как было
+            card.set_scale(card.kept)
+            spot = card.clamp(card.spot)
+        card.kept = card.scale
+        card.spot = spot
+        if spot != card.pos():
+            slide = QPropertyAnimation(card, b"pos", card)
+            slide.setDuration(180)
+            slide.setEndValue(spot)
+            slide.start(QPropertyAnimation.DeleteWhenStopped)
+        self.save()
 
     def save(self):
         self.cfg.widgets = [{"type": c.KIND, "x": c.spot.x(), "y": c.spot.y(), "s": round(c.scale, 2)} for c in self.cards]
@@ -278,8 +341,19 @@ class Layer(QObject):
         card = self._make({"type": kind, "x": 10, "y": 62, "s": 1.0})
         if card is None:
             return
-        card.spot = card.clamp(at if at is not None else QPoint(10 + 30 * len(self.cards), 62 + 30 * len(self.cards)))
-        card.move(card.spot)
+        want = card.clamp(at if at is not None else QPoint(10, 62))
+        busy = self.fixed() + [c.geometry() for c in self.cards if c is not card]
+        for scale in (1.0, 0.85, SMALL):
+            card.set_scale(scale)
+            spot = free_spot(QRect(want, QSize(card.width(), card.height())), busy, self.home.rect())
+            if spot is not None:
+                break
+        if spot is None:
+            self.remove(card)
+            QMessageBox.information(self.home, "Aptimizer", tr("Нет свободного места для виджета: уберите другой или увеличьте окно."))
+            return
+        card.kept, card.spot = card.scale, spot
+        card.move(spot)
         self.save()
         if kind == "weather":
             self.weather_changed.emit(True)
@@ -318,6 +392,5 @@ class Layer(QObject):
                                                 and (e.globalPosition().toPoint() - self.origin).manhattanLength() > 8):
             self.hold.stop()
         elif t == QEvent.Resize and obj is self.home:
-            for c in self.cards:
-                c.move(c.clamp(c.spot))
+            self.settle.start()
         return False
