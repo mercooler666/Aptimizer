@@ -5,13 +5,13 @@
 from __future__ import annotations
 
 from . import ui_hub, updates
-from .core import cleaner, gate, lights, mymods, pixel, rah66, releases, updater
+from .core import an225, cleaner, gate, lights, mymods, pixel, rah66, releases, updater
 from .ui_common import *  # noqa: F403
 
 
 def install(cfg: Config, target: str) -> None:
     """Обновляет один пункт из списка. Выполняется в фоне."""
-    if target.startswith(("phone_", "pixel", "rah66", "lights", "cinecam")):
+    if target.startswith(("phone_", "pixel", "rah66", "an225", "lights", "cinecam")):
         ui_hub.apply(cfg, target, True)
 
 
@@ -96,7 +96,8 @@ class UpdatesPage(QWidget):
     def allowed(target: str) -> bool:
         """Мод по уровню доступа: недоступные не пытаемся ставить при каждом запуске."""
         repo = (mymods.REPO if target.startswith("phone_") else lights.REPO if target.startswith("lights") else
-                pixel.REPO if target == "pixel" else rah66.REPO if target == "rah66" else "")     # ливреи открыты всем
+                pixel.REPO if target == "pixel" else rah66.REPO if target == "rah66" else
+                an225.REPO if target == "an225" else "")     # ливреи открыты всем
         return not repo or gate.allows(releases.need(repo))
 
     def auto(self, found):
