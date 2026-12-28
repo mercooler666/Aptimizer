@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation
 
 from . import __version__
-from .core import an225, cinecam, lights, liveries, mymods, pixel, rah66, updater
+from .core import an225, cinecam, lights, liveries, mymods, pixel, updater
 from .ui_common import *  # noqa: F403
 
 EVERY = 60 * 60 * 1000
@@ -55,12 +55,6 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
                 new += " ESP" if upgrade else ""
                 found.append(("pixel", "Google Pixel 11 Pro", old, new, "pixel"))
 
-    def comanche():
-        if rah66.installed(user):
-            old, new = rah66.version(user), rah66.latest().version
-            if old and new and updater.vkey(new) > updater.vkey(old):
-                found.append(("rah66", "RAH-66 Comanche", old, new, "rah66"))
-
     def mriya():
         if an225.installed(user):
             old, new = an225.version(user), an225.latest().version
@@ -84,7 +78,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
         if release:
             found.append(("updates", "Aptimizer", __version__, release.version, "app"))
 
-    for source in (app, phones, paint, pixel_phone, comanche, mriya, garlands, camera):
+    for source in (app, phones, paint, pixel_phone, mriya, garlands, camera):
         attempt(source)
     return found
 

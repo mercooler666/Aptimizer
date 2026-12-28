@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QMessageBox
 
-from .core import an225, cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, sonicboom
+from .core import an225, cinecam, gate, hangar, lights, liveries, mymods, pixel, smoke, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -20,7 +20,6 @@ APPS = (("modsaved", "saved", "Saved Games Mods", "Что установлено
 # ключ страницы, значок, название
 MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iPhone Duo — MiG-29A"),
         ("pixel", "pixel", "Google Pixel 11 Pro"),
-        ("rah66", "apache", "RAH-66 Comanche"),
         ("an225", "library", "AN-225 Mriya"),
         ("tbirds", "f15", "Thunderbirds 2027"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
@@ -75,8 +74,6 @@ def installed(cfg: Config, key: str) -> bool:
         return bool(liveries.installed(cfg.user))
     if key == "pixel":
         return bool(pixel.installed(cfg.user))
-    if key == "rah66":
-        return bool(rah66.installed(cfg.user))
     if key == "an225":
         return bool(an225.installed(cfg.user))
     if key.startswith("lights"):
@@ -93,8 +90,6 @@ def version(cfg: Config, key: str) -> str:
         return liveries.version(cfg.user)
     if key == "pixel":
         return pixel.version(cfg.user)
-    if key == "rah66":
-        return rah66.version(cfg.user)
     if key == "an225":
         return an225.version(cfg.user)
     if key.startswith("lights"):
@@ -116,8 +111,6 @@ def apply(cfg: Config, key: str, on: bool) -> None:
         liveries.install(user, key, liveries.latest()) if on else liveries.remove(user)
     elif key == "pixel":
         pixel.install(user, "pixel", pixel.latest()) if on else pixel.remove(user)
-    elif key == "rah66":
-        rah66.install(user, key, rah66.latest()) if on else rah66.remove(user)
     elif key == "an225":
         an225.install(user, key, an225.latest()) if on else an225.remove(user)
     elif key == "cinecam":
@@ -282,8 +275,6 @@ class ApachePage(QWidget):
             if key.startswith("lights") != self.GARLANDS:        # гирлянды лежат в своей папке
                 continue
             if key in lights.MODS and lights.MODS[key].repo == lights.VIP_REPO and not gate.allows("vip"):
-                continue
-            if key == "rah66" and not gate.allows("premium"):    # карточку видят Premium и выше
                 continue
             if key == "an225" and not gate.allows("vip"):       # только VIP и администратор
                 continue

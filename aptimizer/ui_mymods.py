@@ -4,7 +4,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import an225, gate, lights, liveries, mymods, pixel, rah66, releases
+from .core import an225, gate, lights, liveries, mymods, pixel, releases
 from .core import updater
 from .core.config import backup_dir
 from .logo import ASSETS
@@ -64,16 +64,6 @@ PIXEL = (
     "Остальные приложения появятся в следующих обновлениях.",
     "Картинки здесь — рендер экрана, не снимки из игры.",
 )
-RAH66 = (
-    "Лёгкий разведывательно-ударный вертолёт: своя внешняя модель и кокпит, PBR-текстуры.",
-    "Пятилопастный несущий винт, фенестрон, Т-образное оперение, убирающееся шасси.",
-    "Боковые отсеки вооружения: Hellfire, ракеты Hydra, Stinger. LShift+B — открыть и закрыть.",
-    "20-мм носовая пушка с поворотной турелью (наведение клавишами).",
-    "Четыре экрана в кабине: пилотаж, вооружение, двигатели, топливо и шасси.",
-    "Своя лётная модель и точки касания земли.",
-    "Куда ставится: Saved Games\\DCS\\Mods\\aircraft\\RAH-66_Comanche. Прежняя папка мода уходит в Backups.",
-    "Ранняя версия: эта модель в полёте пока не проверена. Картинки — рендеры, не снимки из игры.",
-)
 AN225 = (
     "Самый большой транспортный самолёт: 84 м, размах 88,4 м, шесть двигателей, 32 колеса.",
     "Бот для миссий и летабельный самолёт на штатной модели полёта DCS с HUD от Су-25Т.",
@@ -102,8 +92,6 @@ PAGES = {
                                                                 "Нужно около 700 МБ свободного места, установка занимает до нескольких минут.")),
     "an225": ("AN-225 Mriya", "Транспортный самолёт: бот и летабельный. Доступен VIP и администратору.",
               ("an225_1.jpg", "an225_2.jpg", "an225_3.jpg", "an225_4.jpg"), AN225),
-    "rah66": ("RAH-66 Comanche", "Летабельный мод вертолёта. Доступен Premium, VIP и администратору.",
-              ("rah66_1.jpg", "rah66_2.jpg", "rah66_3.jpg", "rah66_4.jpg"), RAH66),
     "tbirds": ('Thunderbirds 2027 — F-15C', 'Девять ливрей F-15C: базовая и бортовые номера 1–8. Доступны всем, аккаунт не нужен.',
               ("tbirds_1.jpg",), TBIRDS),
     "pixel": ("Google Pixel 11 Pro — MiG-29A", "Телефон с селфи-камерой. Левый клик по экрану, полоска внизу — домой.",
@@ -122,7 +110,7 @@ PAGES = {
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
 IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
 IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
-IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
+IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
 
 
 class Picture(QWidget):
@@ -163,7 +151,7 @@ class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
         self.cfg, self.key = cfg, key
-        self.api = liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else rah66 if key in rah66.MODS else an225 if key in an225.MODS else mymods
+        self.api = liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else an225 if key in an225.MODS else mymods
         self.latest: mymods.Latest | None = None
         self.busy = False
         title, sub, images, features = PAGES[key]
@@ -322,10 +310,6 @@ class MyModPage(QWidget):
         if self.api is liveries:
             if ask(self, tr('Ливреи будут установлены в {path}. Продолжить?').format(path=user / liveries.PREFIX)):
                 self._run(lambda: liveries.install(user, self.key, rel), "Мод установлен.")
-            return
-        if self.api is rah66:
-            if ask(self, tr("Мод будет установлен в {path}. Продолжить?").format(path=user / rah66.PREFIX)):
-                self._run(lambda: rah66.install(user, self.key, rel), "Мод установлен.")
             return
         if self.api is an225:
             if ask(self, tr("Мод будет установлен в {path}. Продолжить?").format(path=user / an225.PREFIX)):
