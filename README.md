@@ -19,6 +19,10 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.59
+
+- The background setting now works on the weather widget too.
+
 ## New in 0.9.58
 
 - The system widget now shows the graphics card (load, temperature, memory) and the download and upload speed.

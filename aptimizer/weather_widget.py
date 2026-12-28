@@ -109,7 +109,9 @@ class WeatherCard(Card):
         g.setColorAt(1, QColor(SKY[name][1]))
         p.setPen(QPen(QColor(255, 255, 255, 60), 1))
         p.setBrush(g)
+        p.setOpacity(self.opacity)                          # «Фон» из меню виджета
         p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 24, 24)
+        p.setOpacity(1.0)
         if not d:
             self._line(p, 16, tr("Погода"), 15, QFont.DemiBold)
             self._line(p, 70, tr("Нет связи, щёлкните") if self.failed else tr("Загружаю…"), 12, alpha=220)
