@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation
 
 from . import __version__
-from .core import an225, anarchist, cinecam, lights, liveries, mymods, pixel, rah66, updater
+from .core import an225, anarchist, cocacola, cinecam, lights, liveries, mymods, pixel, rah66, updater
 from .ui_common import *  # noqa: F403
 
 EVERY = 60 * 60 * 1000
@@ -41,7 +41,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
         have = lights.installed(user)
         if have:
             names = {"lights_f15": "Гирлянда F-15C", "lights_c130": "Гирлянда C-130J", "lights_m2000": "Гирлянда M-2000C",
-                     "lights_su25": "Гирлянда Су-25", "lights_fa18c": "Гирлянда F/A-18C", "lights_superhornet": "Гирлянда Super Hornet"}
+                     "lights_su25": "Гирлянда Су-25", "lights_mig29": "Гирлянда MiG-29", "lights_fa18c": "Гирлянда F/A-18C", "lights_superhornet": "Гирлянда Super Hornet"}
             for key in have:
                 old, new = lights.version(user, key), lights.latest(key).version
                 if old and new and updater.vkey(new) > updater.vkey(old):
@@ -73,6 +73,12 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
             if old and new and updater.vkey(new) > updater.vkey(old):
                 found.append(("anarchist", "Anarchist 7734", old, new, "anarchist"))
 
+    def cola():
+        if cocacola.installed(user):
+            old, new = cocacola.version(user), cocacola.latest().version
+            if old and new and updater.vkey(new) > updater.vkey(old):
+                found.append(("cocacola", "Coca-Cola C-130J", old, new, "cocacola"))
+
     def paint():
         if liveries.installed(user):
             old, new = liveries.version(user), liveries.latest().version
@@ -90,7 +96,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
         if release:
             found.append(("updates", "Aptimizer", __version__, release.version, "app"))
 
-    for source in (app, phones, paint, camo, pixel_phone, comanche, mriya, garlands, camera):
+    for source in (app, phones, paint, camo, cola, pixel_phone, comanche, mriya, garlands, camera):
         attempt(source)
     return found
 

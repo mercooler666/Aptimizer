@@ -43,6 +43,7 @@ MODS = {m.key: m for m in (
     Mod("lights_m2000", "M2000CLights", "ChristmasLights_M-2000C.zip"),
     Mod("lights_su25", "Su25Lights", "ChristmasLights_Su-25.zip", repo=VIP_REPO),
     Mod("lights_fa18c", "FA18CLights", "ChristmasLights_FA-18C.zip", repo=VIP_REPO),
+    Mod("lights_mig29", "MiG29Lights", "ChristmasLights_MiG-29.zip", repo=VIP_REPO),
     Mod("lights_superhornet", "SuperHornetLights", "ChristmasLights_SuperHornet.zip", repo=VIP_REPO, area="aircraft"),
 )}
 

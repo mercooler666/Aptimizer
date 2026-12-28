@@ -4,7 +4,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import an225, anarchist, gate, lights, liveries, mymods, pixel, rah66, releases
+from .core import an225, anarchist, cocacola, gate, lights, liveries, mymods, pixel, rah66, releases
 from .core import updater
 from .core.config import backup_dir
 from .logo import ASSETS
@@ -62,6 +62,12 @@ ANARCHIST = (
     'В редакторе миссий доступна коалиционным силам Combined Joint Task Forces Blue.',
     'Папка с таким же именем, если она уже есть, не удаляется, а переносится в Backups.',
 )
+COCACOLA = (
+    'Куда ставится: Saved Games\\DCS\\Liveries\\C-130J-30\\Coca Cola New Year.',
+    'Новогодняя раскраска Coca-Cola для C-130J-30. Автор ливреи: static_actual.',
+    'Нужен модуль C-130J. Загрузка большая: сотни мегабайт.',
+    'Папка с таким же именем, если она уже есть, не удаляется, а переносится в Backups.',
+)
 PIXEL = (
     "Цельный вертикальный телефон слева от iPhone 18 Pro Max. Только MiG-29 Fulcrum, держателя нет.",
     "Главный экран: время, дата, обои и значки приложений.",
@@ -98,6 +104,10 @@ def _garland(*extra):
 
 # ключ мода -> (название, подпись, картинки, пункты)
 PAGES = {
+    "lights_mig29": ("Новогодняя гирлянда — MiG-29", "Огни по фюзеляжу MiG-29 A, G, S и MiG-29 Fulcrum. Картинка — рендер, не снимок из игры.",
+                     ("lights_mig29.jpg",), _garland()),
+    "cocacola": ("Coca-Cola New Year — C-130J", "Новогодняя ливрея C-130J. Доступна Premium, VIP и администратору.",
+                 ("cocacola_1.jpg",), COCACOLA),
     "lights_su25": ("Новогодняя гирлянда — Су-25", "Огни на внешней модели Су-25. Картинка — рендер, не снимок из игры.",
                     ("lights_su25.jpg",), _garland()),
     "lights_fa18c": ("Новогодняя гирлянда — F/A-18C", "Огни на внешней модели F/A-18C. Картинка — рендер, не снимок из игры.",
@@ -107,7 +117,7 @@ PAGES = {
                                                                 "Нужно около 700 МБ свободного места, установка занимает до нескольких минут.")),
     "an225": ("AN-225 Mriya", "Транспортный самолёт: бот и летабельный. Доступен VIP и администратору.",
               ("an225_1.jpg", "an225_2.jpg", "an225_3.jpg", "an225_4.jpg"), AN225),
-    "rah66": ("RAH-66 Comanche", "Летабельный мод вертолёта. Доступен Premium, VIP и администратору.",
+    "rah66": ("RAH-66 Comanche", "Летабельный мод вертолёта. Доступен всем, кто вошёл в аккаунт.",
               ("rah66_0.jpg", "rah66_1.jpg", "rah66_2.jpg"), RAH66),
     "tbirds": ('Thunderbirds 2027 — F-15C', 'Девять ливрей F-15C: базовая и бортовые номера 1–8. Доступны всем, аккаунт не нужен.',
               ("tbirds_1.jpg",), TBIRDS),
@@ -131,7 +141,7 @@ PAGES = {
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
 IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
 IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
-IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "anarchist": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "tf51": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
+IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "cocacola": ("muted", 'Только ливреи: файлы игры не меняются.'), "anarchist": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "tf51": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_mig29": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
 
 
 class Picture(QWidget):
@@ -172,7 +182,7 @@ class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
         self.cfg, self.key = cfg, key
-        self.api = anarchist if key in anarchist.MODS else liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else rah66 if key in rah66.MODS else an225 if key in an225.MODS else mymods
+        self.api = cocacola if key in cocacola.MODS else anarchist if key in anarchist.MODS else liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else rah66 if key in rah66.MODS else an225 if key in an225.MODS else mymods
         self.latest: mymods.Latest | None = None
         self.busy = False
         title, sub, images, features = PAGES[key]
@@ -246,8 +256,9 @@ class MyModPage(QWidget):
 
     def locked(self) -> str:
         """Название уровня, которого не хватает, или пусто."""
-        need = releases.need(lights.MODS[self.key].repo if self.api is lights else self.api.REPO)
-        return "" if gate.allows(need) else gate.TITLES.get(need, need)
+        repo = lights.MODS[self.key].repo if self.api is lights else self.api.REPO
+        need = releases.need(repo)
+        return "" if gate.allows(need, repo) else gate.TITLES.get(need, need)
 
     def pick(self, shots, i):
         self.picture.show_image(shots[i])
@@ -328,7 +339,7 @@ class MyModPage(QWidget):
                 game = self.cfg.game
                 self._run(lambda: lights.install(user, game, self.key, rel, backups), "Мод установлен.")
             return
-        if self.api in (liveries, anarchist):
+        if self.api in (liveries, anarchist, cocacola):
             if ask(self, tr('Ливреи будут установлены в {path}. Продолжить?').format(path=user / self.api.PREFIX)):
                 api = self.api
                 self._run(lambda: api.install(user, self.key, rel), "Мод установлен.")

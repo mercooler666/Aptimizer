@@ -19,6 +19,13 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.60
+
+- Garland for the MiG-29 (A, G, S and Fulcrum).
+- Coca-Cola New Year livery for the C-130J (Premium and above).
+- RAH-66 Comanche is open to every signed-in account.
+- Administrators can set who may download each mod.
+
 ## New in 0.9.59
 
 - The background setting now works on the weather widget too.

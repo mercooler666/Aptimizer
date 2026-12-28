@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from .. import __version__
@@ -23,8 +24,9 @@ MODS = {"mercooler666/iPhone-Duo-Fold-for-DCS": "iphone", "mercooler666/Christma
         "mercooler666/ChristmasLights-VIP-for-DCS": "garlands",
         "mercooler666/AN-225-Mriya-for-DCS": "an225",
         "mercooler666/Thunderbirds-2027-F-15C": "liveries",
-        "mercooler666/Anarchist7734-MiG-29A-livery": "anarchist"}
-NEED = {"garlands": "vip", "an225": "vip", "rah66": "premium", "iphone": "premium", "lights": "premium", "pixel": "vip", "liveries": "basic", "anarchist": "basic"}     # пока сервер не сказал иного
+        "mercooler666/Anarchist7734-MiG-29A-livery": "anarchist",
+        "mercooler666/CocaCola-C-130J-livery": "cocacola"}
+NEED = {"garlands": "vip", "an225": "vip", "rah66": "basic", "iphone": "premium", "lights": "premium", "pixel": "vip", "liveries": "basic", "anarchist": "basic", "cocacola": "premium"}     # пока сервер не сказал иного
 RANK = {"basic": 0, "premium": 1, "vip": 2, "admin": 3}
 TITLES = {"basic": "Базовый", "premium": "Premium", "vip": "VIP", "admin": "Админ"}
 KEY_HEADER = "X-Mods-Key"
@@ -98,8 +100,41 @@ def real_level() -> str:
     return "premium" if key() else "basic"
 
 
-def allows(need: str) -> bool:
-    return RANK[level()] >= RANK.get(need, RANK["admin"])
+def granted(mod: str):
+    """Личное разрешение администратора на один мод: True, False или None, когда решает уровень."""
+    if level() == "admin" or _view:
+        return None
+    value = (session().get("grants") or {}).get(mod)
+    return value if isinstance(value, bool) else None
+
+
+def allows(need: str, repo: str = "") -> bool:
+    own = granted(MODS.get(repo, ""))
+    return own if own is not None else RANK[level()] >= RANK.get(need, RANK["admin"])
+
+
+def admin_list() -> dict:
+    """Моды с уровнями и все аккаунты. Отвечает сервер только администратору."""
+    mods, users, cursor = [], [], ""
+    for _ in range(50):
+        data = _admin("/v1/admin" + ("?cursor=" + urllib.parse.quote(cursor) if cursor else ""))
+        mods, users, cursor = data["mods"], users + data["users"], data.get("cursor") or ""
+        if not cursor:
+            break
+    return {"mods": mods, "users": users}
+
+
+def admin_set(change: dict) -> None:
+    _admin("/v1/admin", change)
+
+
+def _admin(path: str, body: dict | None = None) -> dict:
+    try:
+        return _call(path, body, session().get("token", ""))
+    except urllib.error.HTTPError as e:
+        raise Error({401: "Войдите в аккаунт администратора заново.", 403: "Это может только администратор."}.get(e.code, f"HTTP {e.code}")) from None
+    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
+        raise Error(f"Сеть: {e}") from None
 
 
 def esp() -> bool:
@@ -134,7 +169,7 @@ def login(name: str, password: str) -> None:
         raise Error({401: "Неверный логин или пароль.", 429: "Слишком много попыток. Подождите минуту."}.get(e.code, f"HTTP {e.code}")) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise Error(f"Сеть: {e}") from None
-    _save("session", json.dumps({"token": data["token"], "level": data["level"], "login": data["login"]}))
+    _save("session", json.dumps({"token": data["token"], "level": data["level"], "login": data["login"], "grants": data.get("grants") or {}}))
 
 
 def register(name: str, password: str) -> None:
@@ -166,7 +201,7 @@ def refresh() -> None:
         return
     try:
         data = _call("/v1/me", token=s["token"])
-        _save("session", json.dumps({**s, "level": data["level"]}))
+        _save("session", json.dumps({**s, "level": data["level"], "grants": data.get("grants") or {}}))
     except urllib.error.HTTPError as e:
         if e.code == 401:
             forget()

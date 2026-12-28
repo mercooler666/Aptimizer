@@ -135,7 +135,7 @@ def needs_esp(user: Path, rel: Latest) -> bool:
 def fetch(url: str, sha256: str, dest: Path) -> None:
     request = urllib.request.Request(url, headers={"user-agent": "Aptimizer"})
     if gate.owns(url):                  # ключ уходит только нашему серверу и не переносится при перенаправлении
-        if not gate.headers() and not any(p in url for p in ("/v1/liveries/", "/v1/rah66/")):     # ливреи и Comanche доступны без аккаунта
+        if not gate.headers() and "/v1/liveries/" not in url:     # без аккаунта доступны только ливреи
             raise ModsError(gate.NO_KEY)
         request.add_unredirected_header(gate.VERSION_HEADER, gate.__version__)
         for name, value in gate.headers().items():

@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from . import ui_hub, updates
-from .core import an225, cleaner, gate, lights, mymods, pixel, rah66, releases, updater
+from .core import cocacola, an225, cleaner, gate, lights, mymods, pixel, rah66, releases, updater
 from .ui_common import *  # noqa: F403
 
 
@@ -97,8 +97,9 @@ class UpdatesPage(QWidget):
         """Мод по уровню доступа: недоступные не пытаемся ставить при каждом запуске."""
         repo = (mymods.REPO if target.startswith("phone_") else lights.MODS[target].repo if target in lights.MODS else
                 pixel.REPO if target == "pixel" else rah66.REPO if target == "rah66" else
-                an225.REPO if target == "an225" else "")     # ливреи открыты всем
-        return not repo or gate.allows(releases.need(repo))
+                an225.REPO if target == "an225" else
+                cocacola.REPO if target == "cocacola" else "")     # остальные ливреи открыты всем
+        return not repo or gate.allows(releases.need(repo), repo)
 
     def auto(self, found):
         """При запуске: установленные моды обновляются сами. Сначала программа — после её перезапуска очередь модов."""

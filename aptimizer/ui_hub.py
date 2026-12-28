@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QMessageBox
 
-from .core import an225, anarchist, cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, order, sonicboom
+from .core import an225, anarchist, cocacola, cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, order, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -25,9 +25,10 @@ MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iP
         ("an225", "library", "AN-225 Mriya"),
         ("tbirds", "f15", "Thunderbirds 2027"),
         ("anarchist", "mig", "Anarchist 7734"),
+        ("cocacola", "library", "Coca-Cola C-130J"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
         ("lights_m2000", "bulb", "Гирлянда M-2000C"),
-        ("lights_su25", "bulb", "Гирлянда Су-25"), ("lights_fa18c", "bulb", "Гирлянда F/A-18C"),
+        ("lights_su25", "bulb", "Гирлянда Су-25"), ("lights_mig29", "bulb", "Гирлянда MiG-29"), ("lights_fa18c", "bulb", "Гирлянда F/A-18C"),
         ("lights_superhornet", "bulb", "Гирлянда Super Hornet"),
         ("cinecam", "video", "Кинокамера"), ("emptyhangar", "vr", "Пустой ангар"),
         ("smoke", "smoke", "Дымогенератор"), ("sonicboom", "boom", "SonicBoom3D"))
@@ -77,6 +78,8 @@ def installed(cfg: Config, key: str) -> bool:
         return bool(liveries.installed(cfg.user))
     if key == "anarchist":
         return bool(anarchist.installed(cfg.user))
+    if key == "cocacola":
+        return bool(cocacola.installed(cfg.user))
     if key == "pixel":
         return bool(pixel.installed(cfg.user))
     if key == "rah66":
@@ -97,6 +100,8 @@ def version(cfg: Config, key: str) -> str:
         return liveries.version(cfg.user)
     if key == "anarchist":
         return anarchist.version(cfg.user)
+    if key == "cocacola":
+        return cocacola.version(cfg.user)
     if key == "pixel":
         return pixel.version(cfg.user)
     if key == "rah66":
@@ -120,6 +125,8 @@ def apply(cfg: Config, key: str, on: bool) -> str:
         (sonicboom.install if on else sonicboom.remove)(user, backup_dir("settings") / "sonicboom")
     elif key == "anarchist":
         anarchist.install(user, key, anarchist.latest()) if on else anarchist.remove(user)
+    elif key == "cocacola":
+        cocacola.install(user, key, cocacola.latest()) if on else cocacola.remove(user)
     elif key == "tbirds":
         liveries.install(user, key, liveries.latest()) if on else liveries.remove(user)
     elif key == "pixel":
@@ -298,9 +305,9 @@ class ApachePage(QWidget):
         for key, glyph, name in MINE:
             if key.startswith("lights") != self.GARLANDS:        # гирлянды лежат в своей папке
                 continue
-            if key in lights.MODS and lights.MODS[key].repo == lights.VIP_REPO and not gate.allows("vip"):
-                continue
-            if key == "an225" and not gate.allows("vip"):       # только VIP и администратор
+            repo = (lights.MODS[key].repo if key in lights.MODS and lights.MODS[key].repo == lights.VIP_REPO
+                    else an225.REPO if key == "an225" else "")        # только VIP, администратор и те, кому он разрешил
+            if repo and not gate.allows("vip", repo):
                 continue
             have = installed(self.cfg, key)
             ver = version(self.cfg, key) if have else ""

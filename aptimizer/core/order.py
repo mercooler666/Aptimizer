@@ -7,12 +7,12 @@ from __future__ import annotations
 import json
 import time
 
-from . import an225, anarchist, gate, lights, liveries, mymods, pixel, rah66, releases
+from . import an225, anarchist, cocacola, gate, lights, liveries, mymods, pixel, rah66, releases
 from .config import data_dir
 
 MODES = (("new", "Сначала новые"), ("popular", "Сначала популярные"), ("name", "По алфавиту"))
 # у этих модов нет своего релиза: день, когда карточка появилась в приложении
-ADDED = {"anarchist": "2026-12-28", "cinecam": "2026-12-26", "emptyhangar": "2026-12-26", "smoke": "2026-12-26", "sonicboom": "2026-12-26"}
+ADDED = {"cocacola": "2026-12-28", "anarchist": "2026-12-28", "cinecam": "2026-12-26", "emptyhangar": "2026-12-26", "smoke": "2026-12-26", "sonicboom": "2026-12-26"}
 PHONES = {"phone_f15": "f15", "phone_mig29": "mig29", "phone_tf51": "tf51"}
 TTL = 3600
 
@@ -29,6 +29,8 @@ def _source(key: str) -> tuple[str, str]:
         return an225.REPO, an225.ASSET
     if key == "anarchist":
         return anarchist.REPO, anarchist.ASSET
+    if key == "cocacola":
+        return cocacola.REPO, cocacola.ASSET
     if key == "tbirds":
         return liveries.REPO, liveries.ASSET
     if key in lights.MODS:

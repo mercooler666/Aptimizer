@@ -52,6 +52,9 @@ class AccountBox(QWidget):
             b.clicked.connect(lambda _=False, n=name: self.view_as(n))
             roles.addWidget(b)
         roles.addStretch()
+        access = QPushButton("Доступ к модам…")
+        access.clicked.connect(self.access)
+        roles.addWidget(access)
         v.addWidget(self.views)
         self.rules = label("Нет аккаунта? Придумайте логин (3–32 символа: латиница, цифры, _ . -) и пароль не короче 10 символов и нажмите «Регистрация».", "muted", True)
         v.addWidget(self.rules)
@@ -76,6 +79,10 @@ class AccountBox(QWidget):
         self.views.setVisible(gate.real_level() == "admin")
         for name, b in self.role.items():
             b.setChecked(name == gate.level())
+
+    def access(self):
+        from .ui_admin import AccessDialog
+        AccessDialog(self).exec()
 
     def view_as(self, name):
         gate.set_view(name)
