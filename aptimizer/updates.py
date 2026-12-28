@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation
 
 from . import __version__
-from .core import an225, cinecam, lights, liveries, mymods, pixel, rah66, updater
+from .core import an225, anarchist, cinecam, lights, liveries, mymods, pixel, rah66, updater
 from .ui_common import *  # noqa: F403
 
 EVERY = 60 * 60 * 1000
@@ -67,6 +67,12 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
             if old and new and updater.vkey(new) > updater.vkey(old):
                 found.append(("an225", "AN-225 Mriya", old, new, "an225"))
 
+    def camo():
+        if anarchist.installed(user):
+            old, new = anarchist.version(user), anarchist.latest().version
+            if old and new and updater.vkey(new) > updater.vkey(old):
+                found.append(("anarchist", "Anarchist 7734", old, new, "anarchist"))
+
     def paint():
         if liveries.installed(user):
             old, new = liveries.version(user), liveries.latest().version
@@ -84,7 +90,7 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
         if release:
             found.append(("updates", "Aptimizer", __version__, release.version, "app"))
 
-    for source in (app, phones, paint, pixel_phone, comanche, mriya, garlands, camera):
+    for source in (app, phones, paint, camo, pixel_phone, comanche, mriya, garlands, camera):
         attempt(source)
     return found
 

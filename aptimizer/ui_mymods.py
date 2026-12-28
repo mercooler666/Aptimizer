@@ -4,7 +4,7 @@
 """Страницы модов автора: описание, скриншоты, установка/обновление с GitHub и удаление."""
 from __future__ import annotations
 
-from .core import an225, gate, lights, liveries, mymods, pixel, rah66, releases
+from .core import an225, anarchist, gate, lights, liveries, mymods, pixel, rah66, releases
 from .core import updater
 from .core.config import backup_dir
 from .logo import ASSETS
@@ -56,6 +56,12 @@ TBIRDS = (
     'Номерные ливреи берут текстуры из базовой, поэтому ставятся все вместе.',
     'Папки с такими же именами, если они уже есть, не удаляются, а переносятся в Backups.',
 )
+ANARCHIST = (
+    'Куда ставится: Saved Games\\DCS\\Liveries\\MiG-29-Fulcrum\\Anarchist7734.',
+    'Пятнистый чёрно-серый камуфляж, знак на килях, свой шлем и комбинезон лётчика.',
+    'В редакторе миссий доступна коалиционным силам Combined Joint Task Forces Blue.',
+    'Папка с таким же именем, если она уже есть, не удаляется, а переносится в Backups.',
+)
 PIXEL = (
     "Цельный вертикальный телефон слева от iPhone 18 Pro Max. Только MiG-29 Fulcrum, держателя нет.",
     "Главный экран: время, дата, обои и значки приложений.",
@@ -105,6 +111,8 @@ PAGES = {
               ("rah66_0.jpg", "rah66_1.jpg", "rah66_2.jpg"), RAH66),
     "tbirds": ('Thunderbirds 2027 — F-15C', 'Девять ливрей F-15C: базовая и бортовые номера 1–8. Доступны всем, аккаунт не нужен.',
               ("tbirds_1.jpg",), TBIRDS),
+    "anarchist": ('Anarchist 7734 — MiG-29A', 'Авторская ливрея MiG-29 Fulcrum. Доступна всем, аккаунт не нужен.',
+                  ("anarchist_1.jpg",), ANARCHIST),
     "pixel": ("Google Pixel 11 Pro — MiG-29A", "Телефон с селфи-камерой. Левый клик по экрану, полоска внизу — домой.",
               ("pixel_1.jpg", "pixel_2.jpg"), PIXEL),
     "f15": ("iPhone Duo — F-15C", "Складной iPhone в кабине F-15C. Правый клик или Ctrl+Shift+F — разложить.",
@@ -123,7 +131,7 @@ PAGES = {
 # проходит ли мод проверку целостности (IC) на серверах; выводы по устройству модов, на серверах не проверялись
 IC_HIGH = ("icwarn", "IC: может не пройти — мод подменяет модель самолёта. На серверах с проверкой моделей вас, скорее всего, не пустят.")
 IC_LOW = ("icok", "IC: риск низкий — файлы игры и модели самолётов не подменяются. Добавляет скрипты кабины и экспорта; на сервере с IC не проверено.")
-IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "tf51": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
+IC = {"an225": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "rah66": ("icwarn", "IC: мод-самолёт. Сервер должен разрешать модовые самолёты, и мод нужен у всех, кто должен вас видеть."), "tbirds": ("muted", 'Только ливреи: файлы игры не меняются.'), "anarchist": ("muted", 'Только ливреи: файлы игры не меняются.'), "pixel": IC_LOW, "f15": IC_LOW, "tf51": IC_LOW, "mig29": IC_LOW, "lights_f15": IC_HIGH, "lights_c130": IC_HIGH, "lights_m2000": IC_HIGH, "lights_su25": IC_HIGH, "lights_fa18c": IC_HIGH, "lights_superhornet": IC_HIGH}
 
 
 class Picture(QWidget):
@@ -164,7 +172,7 @@ class MyModPage(QWidget):
     def __init__(self, cfg: Config, key: str):
         super().__init__()
         self.cfg, self.key = cfg, key
-        self.api = liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else rah66 if key in rah66.MODS else an225 if key in an225.MODS else mymods
+        self.api = anarchist if key in anarchist.MODS else liveries if key in liveries.MODS else lights if key in lights.MODS else pixel if key in pixel.MODS else rah66 if key in rah66.MODS else an225 if key in an225.MODS else mymods
         self.latest: mymods.Latest | None = None
         self.busy = False
         title, sub, images, features = PAGES[key]
@@ -320,9 +328,10 @@ class MyModPage(QWidget):
                 game = self.cfg.game
                 self._run(lambda: lights.install(user, game, self.key, rel, backups), "Мод установлен.")
             return
-        if self.api is liveries:
-            if ask(self, tr('Ливреи будут установлены в {path}. Продолжить?').format(path=user / liveries.PREFIX)):
-                self._run(lambda: liveries.install(user, self.key, rel), "Мод установлен.")
+        if self.api in (liveries, anarchist):
+            if ask(self, tr('Ливреи будут установлены в {path}. Продолжить?').format(path=user / self.api.PREFIX)):
+                api = self.api
+                self._run(lambda: api.install(user, self.key, rel), "Мод установлен.")
             return
         if self.api is rah66:
             if ask(self, tr("Мод будет установлен в {path}. Продолжить?").format(path=user / rah66.PREFIX)):

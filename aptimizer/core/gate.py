@@ -22,8 +22,9 @@ MODS = {"mercooler666/iPhone-Duo-Fold-for-DCS": "iphone", "mercooler666/Christma
         "mercooler666/RAH-66-Comanche-Mesh-for-DCS": "rah66",
         "mercooler666/ChristmasLights-VIP-for-DCS": "garlands",
         "mercooler666/AN-225-Mriya-for-DCS": "an225",
-        "mercooler666/Thunderbirds-2027-F-15C": "liveries"}
-NEED = {"garlands": "vip", "an225": "vip", "rah66": "premium", "iphone": "premium", "lights": "premium", "pixel": "vip", "liveries": "basic"}     # пока сервер не сказал иного
+        "mercooler666/Thunderbirds-2027-F-15C": "liveries",
+        "mercooler666/Anarchist7734-MiG-29A-livery": "anarchist"}
+NEED = {"garlands": "vip", "an225": "vip", "rah66": "premium", "iphone": "premium", "lights": "premium", "pixel": "vip", "liveries": "basic", "anarchist": "basic"}     # пока сервер не сказал иного
 RANK = {"basic": 0, "premium": 1, "vip": 2, "admin": 3}
 TITLES = {"basic": "Базовый", "premium": "Premium", "vip": "VIP", "admin": "Админ"}
 KEY_HEADER = "X-Mods-Key"

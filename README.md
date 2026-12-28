@@ -19,6 +19,10 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.57
+
+- **Anarchist 7734**, the author's MiG-29 Fulcrum livery, in Apache mods: free for everyone.
+
 ## New in 0.9.56
 
 - A Devlog tab on every mod page: what is new in the latest update.

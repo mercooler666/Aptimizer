@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QPointF, QPropertyAnimation
 from PySide6.QtGui import QLinearGradient, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QMessageBox
 
-from .core import an225, cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, order, sonicboom
+from .core import an225, anarchist, cinecam, gate, hangar, lights, liveries, mymods, pixel, rah66, smoke, order, sonicboom
 from .core.config import backup_dir
 from .ui_common import *  # noqa: F403
 
@@ -24,6 +24,7 @@ MINE = (("phone_f15", "f15", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "iP
         ("rah66", "apache", "RAH-66 Comanche"),
         ("an225", "library", "AN-225 Mriya"),
         ("tbirds", "f15", "Thunderbirds 2027"),
+        ("anarchist", "mig", "Anarchist 7734"),
         ("lights_f15", "bulb", "Гирлянда F-15C"), ("lights_c130", "bulb", "Гирлянда C-130J"),
         ("lights_m2000", "bulb", "Гирлянда M-2000C"),
         ("lights_su25", "bulb", "Гирлянда Су-25"), ("lights_fa18c", "bulb", "Гирлянда F/A-18C"),
@@ -74,6 +75,8 @@ def installed(cfg: Config, key: str) -> bool:
         return cinecam.installed(cfg.user)
     if key == "tbirds":
         return bool(liveries.installed(cfg.user))
+    if key == "anarchist":
+        return bool(anarchist.installed(cfg.user))
     if key == "pixel":
         return bool(pixel.installed(cfg.user))
     if key == "rah66":
@@ -92,6 +95,8 @@ def version(cfg: Config, key: str) -> str:
         return sonicboom.version(cfg.user)
     if key == "tbirds":
         return liveries.version(cfg.user)
+    if key == "anarchist":
+        return anarchist.version(cfg.user)
     if key == "pixel":
         return pixel.version(cfg.user)
     if key == "rah66":
@@ -113,6 +118,8 @@ def apply(cfg: Config, key: str, on: bool) -> str:
         smoke.install(game, smoke.load(), backup_dir("settings") / "smoke") if on else smoke.remove(game)
     elif key == "sonicboom":
         (sonicboom.install if on else sonicboom.remove)(user, backup_dir("settings") / "sonicboom")
+    elif key == "anarchist":
+        anarchist.install(user, key, anarchist.latest()) if on else anarchist.remove(user)
     elif key == "tbirds":
         liveries.install(user, key, liveries.latest()) if on else liveries.remove(user)
     elif key == "pixel":

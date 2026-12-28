@@ -6,12 +6,12 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QStackedWidget
 
-from .core import an225, lights, liveries, mymods, pixel, rah66, releases, sonicboom
+from .core import an225, anarchist, lights, liveries, mymods, pixel, rah66, releases, sonicboom
 from .ui_common import *  # noqa: F403
 
 # где лежит последний релиз мода: его описание и есть новости
 REPOS = {"phone_f15": mymods.REPO, "phone_mig29": mymods.REPO, "phone_tf51": mymods.REPO, "pixel": pixel.REPO,
-         "rah66": rah66.REPO, "an225": an225.REPO, "tbirds": liveries.REPO, "sonicboom": sonicboom.REPO,
+         "rah66": rah66.REPO, "an225": an225.REPO, "tbirds": liveries.REPO, "anarchist": anarchist.REPO, "sonicboom": sonicboom.REPO,
          **{k: m.repo for k, m in lights.MODS.items()}}
 # встроенные в лаунчер инструменты своих релизов не имеют
 BUILT_IN = {
