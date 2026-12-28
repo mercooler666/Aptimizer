@@ -19,6 +19,11 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.58
+
+- The system widget now shows the graphics card (load, temperature, memory) and the download and upload speed.
+- Widgets can be set up: right click for readings, rings or a list, refresh rate and background; the clock can be digital.
+
 ## New in 0.9.57
 
 - **Anarchist 7734**, the author's MiG-29 Fulcrum livery, in Apache mods: free for everyone.

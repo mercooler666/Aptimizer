@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import calendar
 import math
+import time
 from datetime import datetime
 
 import psutil
@@ -15,6 +16,7 @@ from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QMenu, QMessageBox, QWidget
 
 from . import theme
+from .core.monitor import Gpu
 from .ui_common import tr
 
 SMALL, LARGE = 0.7, 2.2
@@ -22,6 +24,7 @@ SIZES = (("Маленький", 0.8), ("Средний", 1.0), ("Большой"
 GRIP = 24
 HOLD = 550          # мс: столько держать, чтобы открылось меню добавления
 GAP = 8             # зазор между соседями
+OPACITY = (("100%", 1.0), ("75%", 0.75), ("50%", 0.5), ("25%", 0.25))
 
 
 def free_spot(want: QRect, busy: list, area: QRect) -> QPoint | None:
@@ -51,6 +54,7 @@ class Card(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
         self.scale, self.press, self.moved, self.resizing = 1.0, None, False, False
+        self.opacity = 1.0                                  # прозрачность подложки
         self.setMouseTracking(True)
         self.setToolTip(tr(self.TIP))
         self.setAccessibleName(tr(self.TITLE))
@@ -109,8 +113,32 @@ class Card(QWidget):
             a.setCheckable(True)
             a.setChecked(abs(self.scale - scale) < 0.05)
         m.addSeparator()
+        self.extend(m)
+        self.choice(m, "Фон", OPACITY, self.opacity, lambda v: setattr(self, "opacity", v))
+        m.addSeparator()
         m.addAction(tr("Убрать виджет"), lambda: self.removed.emit(self))
         m.exec(at)
+
+    # ---------- параметры ----------
+    def extend(self, m: QMenu):
+        """Свои пункты меню у конкретного виджета."""
+
+    def options(self) -> dict:
+        return {} if self.opacity == 1.0 else {"o": self.opacity}
+
+    def load(self, d: dict):
+        self.opacity = max(0.2, min(1.0, float(d.get("o", 1.0))))
+
+    def apply(self):
+        self.set_scale(self.scale)                          # размер мог измениться вместе с составом
+        self.changed.emit()
+
+    def choice(self, m: QMenu, title: str, items, current, put):
+        sub = m.addMenu(tr(title))
+        for name, value in items:
+            a = sub.addAction(tr(name), lambda v=value: (put(v), self.apply()))
+            a.setCheckable(True)
+            a.setChecked(value == current)
 
     def clicked(self):
         pass
@@ -131,7 +159,8 @@ class Card(QWidget):
     def panel(self, p: QPainter, r: QRectF):
         dark = theme.NAME == "dark"
         p.setPen(QPen(QColor(255, 255, 255, 40) if dark else QColor(0, 0, 0, 30), 1))
-        p.setBrush(QColor(28, 28, 30, 225) if dark else QColor(255, 255, 255, 230))
+        alpha = int((225 if dark else 230) * self.opacity)
+        p.setBrush(QColor(28, 28, 30, alpha) if dark else QColor(255, 255, 255, alpha))
         p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 24, 24)
 
     def ink(self, alpha: int = 255) -> QColor:
@@ -153,14 +182,31 @@ class ClockCard(Card):
 
     def __init__(self, parent):
         super().__init__(parent)
+        self.digital, self.seconds = False, True
         self.timer = QTimer(self, interval=1000, timeout=self.update)
 
     def start(self, on):
         self.timer.start() if on else self.timer.stop()
 
+    def extend(self, m):
+        self.choice(m, "Вид", (("Стрелки", False), ("Цифры", True)), self.digital, lambda v: setattr(self, "digital", v))
+        self.choice(m, "Секунды", (("Показывать", True), ("Скрыть", False)), self.seconds, lambda v: setattr(self, "seconds", v))
+
+    def options(self):
+        return {**super().options(), "digital": self.digital, "seconds": self.seconds}
+
+    def load(self, d):
+        super().load(d)
+        self.digital, self.seconds = bool(d.get("digital", False)), bool(d.get("seconds", True))
+
     def draw(self, p, r):
         self.panel(p, r)
         c, now = r.center(), datetime.now()
+        if self.digital:
+            self.text(p, QRectF(0, 40, 164, 60), now.strftime("%H:%M:%S" if self.seconds else "%H:%M"),
+                      32 if self.seconds else 46, weight=QFont.DemiBold)
+            self.text(p, QRectF(0, 104, 164, 20), now.strftime("%d.%m.%Y"), 13, self.ink(150))
+            return
         for i in range(60):
             a = math.radians(i * 6)
             inner = 62 if i % 5 == 0 else 67
@@ -170,6 +216,8 @@ class ClockCard(Card):
         hours = (now.hour % 12 + now.minute / 60) * 30
         for angle, length, width, color in ((hours, 36, 5, self.ink()), (now.minute * 6 + now.second / 10, 55, 4, self.ink()),
                                             (now.second * 6, 60, 1.6, QColor("#ff9f0a"))):
+            if length == 60 and not self.seconds:
+                continue
             a = math.radians(angle)
             p.setPen(QPen(color, width, Qt.SolidLine, Qt.RoundCap))
             p.drawLine(c, QPointF(c.x() + math.sin(a) * length, c.y() - math.cos(a) * length))
@@ -210,12 +258,58 @@ class CalendarCard(Card):
 
 
 class SystemCard(Card):
-    KIND, TITLE, BASE = "system", "Нагрузка ПК", (250, 124)
+    KIND, TITLE, BASE = "system", "Нагрузка ПК", (250, 222)
+    # ключ -> (название в меню, подпись, цвет)
+    METRICS = {"cpu": ("Процессор", "CPU", "#0a84ff"), "ram": ("Память", "RAM", "#30d158"), "disk": ("Диск C:", "C:", "#ff9f0a"),
+               "gpu": ("Видеокарта: загрузка", "GPU", "#bf5af2"), "temp": ("Видеокарта: температура", "GPU °C", "#ff453a"),
+               "vram": ("Видеокарта: память", "VRAM", "#64d2ff"), "down": ("Интернет: приём", "↓ Мбит/с", "#32d74b"),
+               "up": ("Интернет: отдача", "↑ Мбит/с", "#ffd60a")}
+    DEFAULT = ("cpu", "ram", "disk", "gpu", "down", "up")
+    EVERY = (("1 секунда", 1000), ("2 секунды", 2000), ("5 секунд", 5000))
+    CELL, ROW, LINE = 78, 98, 26
+    gpu = None                                              # NVML один на все виджеты
 
     def __init__(self, parent):
+        self.items, self.rows_view = list(self.DEFAULT), False
+        self.values: dict = {}                              # ключ -> (доля 0..1 или None, текст)
+        self.net, self.peak = None, {"down": 10.0, "up": 5.0}   # Мбит/с: полное кольцо
         super().__init__(parent)
-        self.values = [0.0, 0.0, 0.0]
         self.timer = QTimer(self, interval=2000, timeout=self.poll)
+
+    def set_scale(self, scale: float):
+        n = len(self.items)
+        if self.rows_view:
+            self.BASE = (250, 22 + self.LINE * n)
+        else:
+            cols = 3 if n in (5, 6) else max(2, min(4, n))
+            self.BASE = (16 + self.CELL * cols, 26 + self.ROW * ((n + cols - 1) // cols))
+            self.cols = cols
+        super().set_scale(scale)
+
+    def extend(self, m):
+        sub = m.addMenu(tr("Показатели"))
+        for key, (name, _short, _color) in self.METRICS.items():
+            a = sub.addAction(tr(name), lambda k=key: self.toggle(k))
+            a.setCheckable(True)
+            a.setChecked(key in self.items)
+        self.choice(m, "Вид", (("Кольца", False), ("Список", True)), self.rows_view, lambda v: setattr(self, "rows_view", v))
+        self.choice(m, "Обновлять", self.EVERY, self.timer.interval(), self.timer.setInterval)
+
+    def toggle(self, key: str):
+        chosen = set(self.items) ^ {key}
+        if chosen:                                          # хотя бы один показатель остаётся
+            self.items = [k for k in self.METRICS if k in chosen]
+            self.apply()
+            self.poll()
+
+    def options(self):
+        return {**super().options(), "items": self.items, "rows": self.rows_view, "every": self.timer.interval()}
+
+    def load(self, d):
+        super().load(d)
+        self.items = [k for k in d.get("items", self.DEFAULT) if k in self.METRICS] or list(self.DEFAULT)
+        self.rows_view = bool(d.get("rows", False))
+        self.timer.setInterval(max(500, int(d.get("every", 2000))))
 
     def start(self, on):
         if on:
@@ -228,28 +322,61 @@ class SystemCard(Card):
     def poll(self):
         if self.window().isMinimized() or not self.isVisible():
             return
-        ram = psutil.virtual_memory().percent
+        out = {}
+        cpu, ram = psutil.cpu_percent(), psutil.virtual_memory().percent
+        out["cpu"], out["ram"] = (cpu / 100, f"{cpu:.0f}%"), (ram / 100, f"{ram:.0f}%")
         try:
             disk = psutil.disk_usage("C:\\").percent
+            out["disk"] = (disk / 100, f"{disk:.0f}%")
         except OSError:
-            disk = 0.0
-        self.values = [psutil.cpu_percent(), ram, disk]
+            pass
+        if {"gpu", "temp", "vram"} & set(self.items):
+            SystemCard.gpu = SystemCard.gpu or Gpu()
+            g = SystemCard.gpu.read() or {}
+            if "load" in g:
+                out["gpu"] = (g["load"] / 100, f"{g['load']}%")
+            if "temp" in g:
+                out["temp"] = (g["temp"] / 100, f"{g['temp']}°")
+            if g.get("total"):
+                out["vram"] = (g["used"] / g["total"], f"{g['used'] / 2**30:.1f} ГБ")
+        counters, now = psutil.net_io_counters(), time.monotonic()
+        if self.net and now > self.net[1]:
+            before, then = self.net
+            for key, value in (("down", counters.bytes_recv - before.bytes_recv), ("up", counters.bytes_sent - before.bytes_sent)):
+                speed = max(value, 0) * 8 / 1e6 / (now - then)
+                self.peak[key] = max(self.peak[key], speed)
+                out[key] = (speed / self.peak[key], f"{speed:.0f}" if speed >= 100 else f"{speed:.1f}")
+        self.net = (counters, now)
+        self.values = out
         self.update()
 
     def draw(self, p, r):
         self.panel(p, r)
-        for i, (name, color) in enumerate((("CPU", "#0a84ff"), ("RAM", "#30d158"), ("C:", "#ff9f0a"))):
-            c = QPointF(46 + i * 79, 52)
-            box = QRectF(c.x() - 30, c.y() - 30, 60, 60)
+        for i, key in enumerate(self.items):
+            _name, short, color = self.METRICS[key]
+            share, value = self.values.get(key, (0.0, "—"))
             back = QColor(color)
             back.setAlpha(50)
+            if self.rows_view:
+                y = 11 + i * self.LINE
+                self.text(p, QRectF(16, y, 66, 20), tr(short), 11, self.ink(170), align=Qt.AlignLeft | Qt.AlignVCenter)
+                p.setPen(Qt.NoPen)
+                p.setBrush(back)
+                p.drawRoundedRect(QRectF(86, y + 7, 90, 6), 3, 3)
+                p.setBrush(QColor(color))
+                p.drawRoundedRect(QRectF(86, y + 7, max(6.0, 90 * min(share, 1.0)), 6), 3, 3)
+                self.text(p, QRectF(180, y, 54, 20), tr(value), 12, weight=QFont.DemiBold, align=Qt.AlignRight | Qt.AlignVCenter)
+                continue
+            row, col = divmod(i, self.cols)
+            c = QPointF(8 + self.CELL * col + self.CELL / 2, 48 + self.ROW * row)
+            box = QRectF(c.x() - 30, c.y() - 30, 60, 60)
             p.setBrush(Qt.NoBrush)
             p.setPen(QPen(back, 8))
             p.drawEllipse(box)
             p.setPen(QPen(QColor(color), 8, Qt.SolidLine, Qt.RoundCap))
-            p.drawArc(box, 90 * 16, -int(max(1.0, self.values[i]) * 3.6 * 16))
-            self.text(p, box, f"{self.values[i]:.0f}%", 13, weight=QFont.DemiBold)
-            self.text(p, QRectF(c.x() - 36, 92, 72, 18), name, 11, self.ink(160))
+            p.drawArc(box, 90 * 16, -int(max(0.01, min(share, 1.0)) * 360 * 16))
+            self.text(p, box, tr(value), 11 if len(value) > 4 else 13, weight=QFont.DemiBold)
+            self.text(p, QRectF(c.x() - 38, c.y() + 38, 76, 18), tr(short), 11, self.ink(160))
 
 
 class Layer(QObject):
@@ -280,6 +407,7 @@ class Layer(QObject):
             return None
         card = cls(self.home)
         card.lang = self.cfg.lang
+        card.load(d)
         card.set_scale(float(d.get("s", 1.0)))
         card.spot = QPoint(int(d.get("x", 10)), int(d.get("y", 62)))       # желаемое место: окно бывает меньше
         card.move(card.spot)
@@ -333,7 +461,8 @@ class Layer(QObject):
         self.save()
 
     def save(self):
-        self.cfg.widgets = [{"type": c.KIND, "x": c.spot.x(), "y": c.spot.y(), "s": round(c.scale, 2)} for c in self.cards]
+        self.cfg.widgets = [{"type": c.KIND, "x": c.spot.x(), "y": c.spot.y(), "s": round(c.scale, 2), **c.options()}
+                            for c in self.cards]
         self.cfg.weather_widget = any(c.KIND == "weather" for c in self.cards)
         self.cfg.save()
 
