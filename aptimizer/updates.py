@@ -4,6 +4,8 @@
 """Уведомление справа сверху: вышло обновление установленного мода."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation
 
 from . import __version__
@@ -101,6 +103,23 @@ def check(cfg: Config) -> list[tuple[str, str, str, str, str]]:
     return found
 
 
+def chime(cfg: Config, fresh) -> None:
+    """Звук один раз на каждую новую версию, и после перезапуска тоже не повторяется."""
+    new = [k for f in fresh if (k := f"{f[0]}|{f[1]}|{f[3]}") not in cfg.announced]
+    if not new:
+        return
+    cfg.announced = (cfg.announced + new)[-200:]
+    cfg.save()
+    if not cfg.update_sound:
+        return
+    try:
+        import winsound
+        wav = Path(__file__).parent / "assets" / "update.wav"
+        winsound.PlaySound(str(wav), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    except (ImportError, RuntimeError, OSError):
+        pass
+
+
 class Toast(QFrame):
     """Стеклянная карточка: выезжает из-за правого края, щелчок по строке ведёт к моду."""
     opened = Signal(str)
@@ -144,6 +163,7 @@ class Toast(QFrame):
         if not fresh:
             return
         self.seen.update((f[0], f[1], f[3]) for f in fresh)
+        chime(self.parentWidget().cfg, fresh)
         while self.rows.count():
             old = self.rows.takeAt(0).widget()
             old.hide()

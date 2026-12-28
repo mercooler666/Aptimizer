@@ -19,6 +19,12 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 
 </div>
 
+## New in 0.9.61
+
+- A sound when a new update is out (can be switched off in Settings).
+- Every livery is free for every player, no account needed.
+- MiG-29 garland: the card says A, G and S.
+
 ## New in 0.9.60
 
 - Garland for the MiG-29 (A, G, S and Fulcrum).
