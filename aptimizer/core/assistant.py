@@ -69,7 +69,9 @@ class Action:
 
 def split_reply(reply: str) -> tuple[str, list]:
     """Отделяет блок действий от текста."""
-    m = re.search(r"```actions\s*(.*?)```", reply, re.S)
+    # часть моделей пишет ```json вместо ```actions: берём такой блок, только если это список действий
+    m = (re.search(r"```actions\s*(.*?)```", reply, re.S)
+         or re.search(r"```(?:json)?\s*(\[\s*\{\s*\"do\".*?\])\s*```", reply, re.S))
     if not m:
         return reply.strip(), []
     try:
@@ -84,6 +86,8 @@ def _literal(old: str, value):
     if old in ("true", "false"):
         return ("true" if value else "false") if isinstance(value, bool) else None
     if old.startswith('"'):
+        if isinstance(value, str) and len(value) > 1 and value[0] == value[-1] == '"':
+            value = value[1:-1]     # значение прислано уже в кавычках
         if not isinstance(value, str) or len(value) > 100 or any(c in value for c in '"\\\r\n'):
             return None
         return f'"{value}"'
@@ -173,6 +177,13 @@ def ask(cfg: Config, history: list[tuple[str, str]], state: str, transport=ai.ht
     history[-1] = (history[-1][0], f"{history[-1][1]}\n\n<pc_state>\n{state}\n</pc_state>")
     if extra and provider in extra.PROVIDERS:
         return extra.PROVIDERS[provider](cfg, system, history, transport)
+    if provider == "aptimizer":
+        # сервер берёт 12000 символов: главное — вопрос с состоянием ПК, прошлые реплики коротко
+        turns = history[-7:]
+        msgs = [{"role": "system", "content": system}] + [
+            {"role": "user" if r == "user" else "assistant", "content": t[:10000 if n == len(turns) - 1 else 500]}
+            for n, (r, t) in enumerate(turns)]
+        return ai.builtin(msgs, None if transport is ai.http_json else transport)
     if provider == "openai":
         if not cfg.ai_model_openai:
             raise ai.AIError("Укажите название модели.")

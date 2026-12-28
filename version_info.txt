@@ -5,11 +5,11 @@ VSVersionInfo(
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'Apache'),
       StringStruct('FileDescription', 'Aptimizer - optimizer for DCS World'),
-      StringStruct('FileVersion', '0.9.62'),
+      StringStruct('FileVersion', '0.9.63'),
       StringStruct('InternalName', 'Aptimizer'),
       StringStruct('OriginalFilename', 'Aptimizer.exe'),
       StringStruct('ProductName', 'Aptimizer'),
-      StringStruct('ProductVersion', '0.9.62')])]),
+      StringStruct('ProductVersion', '0.9.63')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
 )

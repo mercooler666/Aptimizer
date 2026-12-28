@@ -14,7 +14,7 @@ import tempfile
 import urllib.error
 import urllib.request
 
-from . import secret
+from . import gate, secret
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_GEMINI = "gemini-3.8-flash"
@@ -137,6 +137,8 @@ def _auth(key: str) -> dict:
 def analyze_openai(base: str, key: str, model: str, goal: str, report: str, lang: str, transport=http_json) -> str:
     if not model:
         raise AIError("Укажите название модели.")
+    if "api.groq.com" in base:      # бесплатный Groq принимает около 8000 токенов в минуту
+        report = shorten(report, 12000)
     resp = transport(_api_url(base, "chat/completions"), _auth(key), {
         "model": model,
         "messages": [{"role": "system", "content": system_prompt(lang)},
@@ -158,6 +160,98 @@ def list_models(base: str, key: str) -> list[str]:
         raise AIError(f"HTTP {e.code}: {e.read().decode('utf-8', 'ignore')[:300]}") from None
     except (urllib.error.URLError, OSError, ValueError, TypeError, AttributeError) as e:
         raise AIError(f"Сеть: {e}") from None
+
+
+# ---------------- встроенный ИИ Aptimizer (без ключа, через сервер модов) ----------------
+BUILTIN_CHARS = 12000     # столько сервер принимает за один вопрос
+BUILTIN_REPORT = 8500
+
+
+def shorten(report: str, limit: int = BUILTIN_REPORT) -> str:
+    """Отчёт не длиннее limit: каждому разделу — своя доля, а не только начало файла."""
+    if len(report) <= limit:
+        return report
+    try:
+        data = json.loads(report)
+        share = max(200, limit // len(data) - 40)
+        return "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))[:share]}" for k, v in data.items())[:limit]
+    except (ValueError, TypeError, AttributeError, ZeroDivisionError):
+        return report[:limit]
+
+
+def builtin(messages: list[dict], transport=None) -> str:
+    token = gate.session().get("token", "")
+    if not token:
+        raise AIError("Встроенный ИИ работает после входа в аккаунт Aptimizer. Войдите или зарегистрируйтесь — это бесплатно.")
+    head = {"user-agent": "Aptimizer", gate.TOKEN_HEADER: token}
+    try:
+        resp = (transport or http_json)(gate.URL + "/v1/ai", head, {"messages": messages})
+    except AIError as e:
+        text = str(e)
+        if '"quota"' in text:
+            raise AIError("Вопросы встроенному ИИ на сегодня кончились. Они вернутся завтра, или подключите свой бесплатный ключ в «ИИ-анализ».") from None
+        if '"busy"' in text:
+            raise AIError("Общий дневной лимит встроенного ИИ исчерпан. Подключите свой бесплатный ключ в «ИИ-анализ».") from None
+        if text.startswith("HTTP 401"):
+            raise AIError("Войдите в аккаунт Aptimizer заново.") from None
+        if text.startswith("HTTP "):
+            raise AIError("Встроенный ИИ сейчас не отвечает. Попробуйте позже.") from None
+        raise
+    answer = str(resp.get("text") or "").strip()
+    if not answer:
+        raise AIError("(пустой ответ)")
+    return answer
+
+
+def analyze_builtin(goal: str, report: str, lang: str, transport=None) -> str:
+    brief = " Keep the whole answer under 250 words: the 6 most useful items, one or two lines each."
+    return builtin([{"role": "system", "content": system_prompt(lang) + brief},
+                    {"role": "user", "content": _user_prompt(goal, shorten(report))}], transport)
+
+
+# ---------------- бесплатные ключи: подключение в один шаг ----------------
+FREE = {   # название: (страница ключа, провайдер, адрес API)
+    "Gemini": ("https://aistudio.google.com/apikey", "gemini", ""),
+    "OpenRouter": ("https://openrouter.ai/settings/keys", "openai", "https://openrouter.ai/api/v1"),
+    "Groq": ("https://console.groq.com/keys", "openai", "https://api.groq.com/openai/v1"),
+}
+_PREFER = {"OpenRouter": ("gemma", "llama", "qwen", "gpt-oss", "deepseek", "mistral"),
+           "Groq": ("llama-3.3-70b", "gpt-oss-120b", "gpt-oss-20b", "llama-3.1-8b", "llama", "qwen")}
+_NOT_CHAT = ("whisper", "guard", "tts", "orpheus", "safety", "embed", "ocr", "-vl", "coder")
+
+
+def free_models(name: str, ids: list[str]) -> list[str]:
+    """Что пробовать первым; у OpenRouter — только бесплатные (:free)."""
+    ids = [i for i in ids if not any(x in i.lower() for x in _NOT_CHAT)]
+    if name == "OpenRouter":
+        ids = [i for i in ids if i.endswith(":free")]
+    order = _PREFER.get(name, ())
+    return sorted(ids, key=lambda i: next((n for n, p in enumerate(order) if p in i.lower()), len(order)))
+
+
+def connect_free(name: str, key: str, transport=http_json, lister=None) -> str:
+    """Проверяет ключ настоящим запросом. Возвращает модель, которая ответила."""
+    _page, provider, url = FREE[name]
+    if provider == "gemini":
+        body = {"contents": [{"role": "user", "parts": [{"text": "Reply with: ok"}]}]}
+        _gemini_call(key, DEFAULT_GEMINI, body, transport)
+        return ""
+    models = free_models(name, (lister or list_models)(url, key))
+    if not models:
+        raise AIError("Бесплатных моделей в списке нет.")
+    last = None
+    for model in models[:6]:
+        try:
+            resp = transport(_api_url(url, "chat/completions"), _auth(key),
+                             {"model": model, "messages": [{"role": "user", "content": "Reply with: ok"}]})
+        except AIError as e:
+            if str(e).startswith(("HTTP 401", "HTTP 403")):
+                raise AIError("Ключ не принят. Проверьте, что он скопирован целиком.") from None
+            last = e
+            continue
+        if resp.get("choices"):
+            return model
+    raise last or AIError("(пустой ответ)")
 
 
 # ---------------- свой ИИ-агент (команда в консоли) ----------------

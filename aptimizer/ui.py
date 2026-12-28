@@ -7,6 +7,7 @@ import sys
 from datetime import datetime
 
 from PySide6.QtCore import QRect, QSize
+from PySide6.QtWidgets import QInputDialog
 from PySide6.QtWidgets import QToolTip
 from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
@@ -659,6 +660,7 @@ class AiPage(QWidget):
         v.addLayout(page_header("ИИ-анализ", "ИИ изучает характеристики вашего ПК и настройки DCS и предлагает оптимальные параметры."))
         r1 = QHBoxLayout()
         self.prov = QComboBox()
+        self.prov.addItem("Встроенный ИИ Aptimizer — без ключа, 5 вопросов в день (нужен вход в аккаунт)", "aptimizer")
         self.prov.addItem("Google Gemini + поиск Google (данные отправляются одним отчётом)", "gemini")
         self.prov.addItem("Любой API в формате OpenAI (OpenRouter, Groq, Ollama, LM Studio…)", "openai")
         self.prov.addItem("Свой ИИ-агент (команда в консоли)", "agent")
@@ -669,6 +671,14 @@ class AiPage(QWidget):
         r1.addWidget(self.prov, 3)
         r1.addWidget(self.model, 1)
         v.addLayout(r1)
+        rf = QHBoxLayout()
+        rf.addWidget(label("Подключить бесплатно свой ключ:", "muted"))
+        for name in ai.FREE:
+            b = QPushButton(name)
+            b.clicked.connect(lambda _=False, n=name: self.connect_free(n))
+            rf.addWidget(b)
+        rf.addStretch()
+        v.addLayout(rf)
         self.urlrow = QWidget()
         ru = QHBoxLayout(self.urlrow)
         ru.setContentsMargins(0, 0, 0, 0)
@@ -757,9 +767,12 @@ class AiPage(QWidget):
         self.model.clear()
         self.urlrow.setVisible(p == "openai")
         self.cmdrow.setVisible(p == "agent")
-        self.model.setVisible(p != "agent")
-        self.keyrow.setVisible(p != "agent")
+        self.model.setVisible(p not in ("agent", "aptimizer"))
+        self.keyrow.setVisible(p not in ("agent", "aptimizer"))
         self.keystat.setVisible(p != "agent")
+        if p == "aptimizer":
+            self.keystat.setText("Ключ не нужен. Ответы даёт модель Gemma на сервере Aptimizer; отчёт отправляется сокращённым.")
+            return
         if p == "agent":
             return
         if p == "openai":
@@ -772,8 +785,42 @@ class AiPage(QWidget):
         _key, src = ai.get_key(self.cfg)
         self.keystat.setText({"saved": "Ключ сохранён.", "env": "Ключ взят из переменной окружения.", "": "Ключ не задан."}[src])
 
+    def connect_free(self, name):
+        page, provider, url = ai.FREE[name]
+        QDesktopServices.openUrl(QUrl(page))
+        key, ok = QInputDialog.getText(self, name, tr("Открылась страница ключей. Создайте там бесплатный ключ, скопируйте его и вставьте сюда:"),
+                                       QLineEdit.Password)
+        key = key.strip()
+        if not ok or not key:
+            return
+
+        def done(model, err):
+            self.bar.hide()
+            if err:
+                self.status.setText("")
+                warn(self, str(err))
+                return
+            if provider == "openai":
+                self.cfg.ai_url, self.cfg.ai_model_openai = url, model
+                self.cfg.ai_keys_openai[url] = secret.protect(key)
+                self.url.setCurrentText(url)
+            else:
+                self.cfg.ai_key_gemini = secret.protect(key)
+            self.cfg.ai_provider = provider
+            self.cfg.save()
+            self.prov.blockSignals(True)
+            self.prov.setCurrentIndex(self.prov.findData(provider))
+            self.prov.blockSignals(False)
+            self.refresh()
+            self.status.setText(tr("{n} подключён и отвечает.").format(n=name))
+        self.bar.show()
+        self.status.setText(tr("Проверяю ключ…"))
+        run_async(lambda: ai.connect_free(name, key), done)
+
     def _remember_model(self):
         p = self.provider()
+        if p == "aptimizer":
+            return
         if p == "agent":
             self.cfg.ai_command = self.cmd.currentText().strip()
             return
@@ -838,14 +885,15 @@ class AiPage(QWidget):
             info(self, "Не выбрано ни одного раздела.")
             return
         self.bar.show()
-        note = {"gemini": "Именно этот отчёт уйдёт в Google Gemini.",
+        note = {"aptimizer": "Этот отчёт уйдёт на сервер Aptimizer (сокращённым до 8500 символов).",
+                "gemini": "Именно этот отчёт уйдёт в Google Gemini.",
                 "openai": "Именно этот отчёт уйдёт на указанный адрес API.",
                 "agent": "Именно этот отчёт получит ваш агент."}[self.provider()]
         run_async(lambda: collect.build_text(self.cfg, keys),
                   lambda res, err: (self.bar.hide(), TextDialog(self, "Что будет отправлено", note, res if res else str(err)).exec()))
 
     def analyze(self):
-        if self.key.text().strip() and self.provider() != "agent":
+        if self.key.text().strip() and self.provider() in ("gemini", "openai"):
             self.save_key()     # вставленный ключ не требует отдельного «Сохранить»
         p = self.provider()
         if p == "openai":
@@ -882,13 +930,15 @@ class AiPage(QWidget):
         if err or report is None:
             warn(self, str(err))
             return
-        to = {"gemini": "Google Gemini API", "openai": self.api_url(),
+        to = {"aptimizer": "Aptimizer (Cloudflare Workers AI)", "gemini": "Google Gemini API", "openai": self.api_url(),
               "agent": self.cmd.currentText().strip()}.get(p, "")
         if not ask(self, tr("Отчёт о вашем ПК ({n} символов, личные данные удалены) будет отправлен в {to}. "
                             "Содержимое можно посмотреть кнопкой «Показать, что будет отправлено». Отправить?").format(n=len(report), to=to)):
             return
         self._busy(True)
-        if p == "openai":
+        if p == "aptimizer":
+            run_async(lambda: ai.analyze_builtin(goal, report, lang), self._done)
+        elif p == "openai":
             url = self.api_url()
             run_async(lambda: ai.analyze_openai(url, key, model, goal, report, lang), self._done)
         elif p == "agent":

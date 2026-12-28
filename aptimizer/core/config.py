@@ -100,7 +100,8 @@ class Config:
     widgets: list = field(default_factory=list)     # виджеты главной: тип, место, размер
     dock_updates: bool = False      # значок «Обновления» уже добавлен в прежний Dock
     lang_v: int = 0         # 1 — язык по умолчанию уже переведён на английский
-    ai_provider: str = "gemini"
+    ai_provider: str = "aptimizer"
+    ai_v: int = 0           # 1 — без своего ключа уже переведён на встроенный ИИ
     ai_model_gemini: str = ""
     ai_key_gemini: str = ""   # зашифровано DPAPI (только этот пользователь Windows)
     ai_url: str = "https://openrouter.ai/api/v1"     # любой API в формате OpenAI
@@ -125,6 +126,10 @@ class Config:
                 pass
         if cfg.lang_v < 1 or cfg.lang not in ("en", "ru", "uk"):
             cfg.lang, cfg.lang_v = "en", 1
+        if cfg.ai_v < 1:
+            if cfg.ai_provider == "gemini" and not cfg.ai_key_gemini and not os.environ.get("GEMINI_API_KEY"):
+                cfg.ai_provider = "aptimizer"
+            cfg.ai_v = 1
         if cfg.menu_v < 1:
             cfg.menu_hidden, cfg.menu_v = True, 1
         if not cfg.user_dir or not Path(cfg.user_dir).is_dir():
