@@ -289,8 +289,6 @@ class ApachePage(QWidget):
                 continue
             if key in lights.MODS and lights.MODS[key].repo == lights.VIP_REPO and not gate.allows("vip"):
                 continue
-            if key == "rah66" and not gate.allows("vip"):       # только VIP и администратор
-                continue
             if key == "an225" and not gate.allows("vip"):       # только VIP и администратор
                 continue
             have = installed(self.cfg, key)
