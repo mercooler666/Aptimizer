@@ -90,6 +90,7 @@ class Config:
     menu_v: int = 0         # 1 — у прежних настроек меню уже спрятано по новому умолчанию
     home_order: dict = field(default_factory=dict)   # {"items": значки и папки главной}
     wallpaper: str = ""                             # обои главной: "" — самолёт
+    home_hidden: list = field(default_factory=list)  # ярлыки, убранные на крестик
     dock: list = field(default_factory=lambda: ["home", "clean", "apache", "updates", "monitor", "game", "chat", "settings"])
     winter: bool = True                             # снег и сугробы поверх окна
     weather_widget: bool = False                    # виджет погоды на главной (город по IP)

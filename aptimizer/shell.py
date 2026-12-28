@@ -14,7 +14,7 @@ from PySide6.QtGui import QPolygonF
 from PySide6.QtGui import QPainterPath
 from . import homegrid, wallpaper, logo, theme, tiles
 from .i18n import tr
-from .ui_common import QLabel, QPushButton, label
+from .ui_common import QLabel, QPushButton, ask, info, label, run_async, warn
 
 _cache: dict[tuple, tuple] = {}
 
@@ -338,7 +338,7 @@ class Home(QWidget):
         self.panel.setMinimumWidth(5 * (SIZES[0] + 30))
         self.cfg, self.groups, self.columns, self.size_px = cfg, groups, 6, SIZES[0]
         self.apps = {key: (glyph, name, hint) for _title, _cols, items in groups for key, glyph, name, hint in items}
-        self.items = homegrid.load(groups, cfg.home_order)
+        self.items = homegrid.load(groups, cfg.home_order, cfg.home_hidden)
         saved = cfg.home_order.get("cells")
         self.cells = dict(saved) if isinstance(saved, dict) else {}     # места, выбранные пользователем
         self.spots: list = []                                             # где что стоит сейчас
@@ -541,7 +541,83 @@ class Home(QWidget):
     def reset_order(self):
         self.close_folder()
         self.cells = {}
+        self.commit(homegrid.default_layout(self.groups, self.cfg.home_hidden))
+
+    def restore(self):
+        """Заводские ярлыки: всё убранное возвращается, папки и Dock — как после установки."""
+        self.close_folder()
+        self.cfg.home_hidden = []
+        self.cfg.dock = type(self.cfg)().dock
+        self.cells = {}
         self.commit(homegrid.default_layout(self.groups))
+        if self.dock:
+            self.dock.update()
+
+    # ---- крестик
+    def discard(self, tile):
+        """Значок или папку отпустили на крестик."""
+        key, index = tile.property("app"), tile.property("item")
+        folder = self.items[index] if key is None and index is not None else None
+        keys = list(folder["apps"]) if folder else [key]
+        QTimer.singleShot(0, lambda: self._discard(keys, folder is not None))      # окна — после перетаскивания
+
+    def _mods(self, key: str) -> list:
+        """Какие установленные моды стоят за ярлыком."""
+        from .core import lights
+        from .ui_hub import MINE, installed
+        if not self.cfg.user:
+            return []
+        if key == "garlands":
+            return list(lights.installed(self.cfg.user))
+        return [key] if any(k == key for k, *_ in MINE) and installed(self.cfg, key) else []
+
+    def _discard(self, keys: list, folder: bool):
+        if not folder and keys == ["settings"]:
+            info(self.window(), "Настройки удалить нельзя: через них возвращаются удалённые ярлыки.")
+            return
+        keys = [k for k in keys if k != "settings"]
+        if folder:
+            if ask(self.window(), tr("Убрать папку с ярлыками? Моды на компьютере останутся. Вернуть ярлыки можно в Настройках.")):
+                self.hide_keys(keys)
+            return
+        mods = self._mods(keys[0])
+        if not mods:
+            self.hide_keys(keys)
+            return
+        from .core import hangar, smoke
+        from .ui_hub import MINE, apply
+        names = "\n".join("• " + tr(n) for k, _g, n in MINE if k in mods)
+        question = (tr("Удалить мод с компьютера?") + "\n" + names + "\n\n"
+                    + tr("Ярлык тоже уберётся. Вернуть мод можно из раздела модов, а ярлык — в Настройках."))
+        for k, path in (("emptyhangar", hangar.TARGET), ("smoke", smoke.TARGET)):
+            if k in mods:
+                question += "\n\n" + tr("Будет изменён файл игры: {path}. Оригинал сохранится. Продолжить?").format(path=path)
+        if not ask(self.window(), question):
+            return
+        cfg = self.cfg
+
+        def work():
+            for k in mods:
+                apply(cfg, k, False)
+
+        def done(_result, error):
+            if error:
+                warn(self.window(), tr(str(error)))
+            else:
+                self.hide_keys(keys)
+        run_async(work, done)
+
+    def hide_keys(self, keys: list):
+        self.close_folder()
+        self.freeze()
+        gone = set(keys)
+        for item, spot in zip(self.items, self.spots):      # в папке остался один — он занимает её место
+            if isinstance(item, dict):
+                rest = [k for k in item["apps"] if k not in gone]
+                if len(rest) == 1 and len(item["apps"]) > 1:
+                    self.keep(rest[0], spot)
+        self.cfg.home_hidden = sorted(set(self.cfg.home_hidden) | gone)
+        self.commit(homegrid.without(self.items, gone))
 
     def commit(self, items, keep_folder=False):
         """Новая раскладка: запомнить и перерисовать."""

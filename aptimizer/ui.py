@@ -291,6 +291,8 @@ class SettingsPage(QWidget):
     language = Signal(str)
     look = Signal()          # сменили обои
     extras = Signal()        # зима и виджет погоды
+    check = Signal()         # проверить обновления, не перезапуская
+    restore = Signal()       # вернуть заводские ярлыки
 
     def __init__(self, cfg: Config):
         super().__init__()
@@ -347,6 +349,15 @@ class SettingsPage(QWidget):
         auto.setChecked(cfg.auto_update)
         auto.toggled.connect(lambda on: (setattr(cfg, "auto_update", on), cfg.save()))
         v.addWidget(auto)
+        row = QHBoxLayout()
+        check = QPushButton("Проверить обновления")
+        check.clicked.connect(self.check.emit)
+        row.addWidget(check)
+        restore = QPushButton("Восстановить заводские ярлыки")
+        restore.clicked.connect(self.ask_restore)
+        row.addWidget(restore)
+        row.addStretch()
+        v.addLayout(row)
         v.addStretch()
         save = QPushButton("Сохранить")
         save.setObjectName("primary")
@@ -355,6 +366,10 @@ class SettingsPage(QWidget):
         h.addStretch()
         h.addWidget(save)
         v.addLayout(h)
+
+    def ask_restore(self):
+        if ask(self, tr("Вернуть все ярлыки, папки и Dock как после установки? Моды, аккаунт и пути не меняются.")):
+            self.restore.emit()
 
     def _wallpaper_row(self):
         self.walls = _QComboBox()
@@ -946,6 +961,8 @@ class UpdateBar(QPushButton):
         self.install(confirm=False)
 
     def install(self, confirm=True):
+        if getattr(self, "asking", False):          # повторный щелчок, пока узнаём о новой версии
+            return
         if not updater.can_self_update():
             QDesktopServices.openUrl(QUrl(updater.RELEASES_URL))
             return
@@ -953,11 +970,15 @@ class UpdateBar(QPushButton):
             info(self.window(), "Дождитесь окончания текущей операции и повторите.")
             return
         if not self.release:            # новая версия вышла уже после запуска: кнопка на странице знает, а мы ещё нет
+            self.asking = True
+
             def found(res, err):
                 self.release = res
-                if res:
-                    self.install(confirm)
-                elif err:
+                if res:                  # чуть позже: сама проверка ещё числится идущей операцией
+                    QTimer.singleShot(300, lambda: (setattr(self, "asking", False), self.install(confirm)))
+                    return
+                self.asking = False
+                if err:
                     warn(self.window(), tr("Не удалось проверить обновления:\n{e}").format(e=tr(str(err))))
             run_async(lambda: updater.check(__version__), found)
             return
@@ -1173,9 +1194,15 @@ class MainWindow(QWidget):
         self.credit.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.credit.setStyleSheet("font-size: 10px; color: #8e8e93; background: rgba(128,128,128,40); border-radius: 7px; padding: 1px 7px;")
         self.credit.adjustSize()
-        self.version_tag = QLabel(f"v{__version__}", self)             # версия в левом нижнем углу
-        self.version_tag.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.version_tag.setStyleSheet(self.credit.styleSheet())
+        self.version_tag = QPushButton(f"v{__version__} ⟳", self)      # версия в левом нижнем углу; щелчок — проверить обновления
+        self.version_tag.setCursor(Qt.PointingHandCursor)
+        self.version_tag.setToolTip(tr("Проверить обновления"))
+        self.version_tag.setStyleSheet("QPushButton { font-size: 10px; color: #8e8e93; background: rgba(128,128,128,40); border: none;"
+                                       " border-radius: 7px; padding: 1px 7px; min-height: 14px; min-width: 0; }"
+                                       "QPushButton:hover { color: #0a84ff; }")
+        self.version_tag.clicked.connect(self.check_now)
+        self.pages["settings"].check.connect(self.check_now)
+        self.pages["settings"].restore.connect(lambda: self.home.restore())
         self.version_tag.adjustSize()
         self.winter = Winter(self)
         self.winter.caps = [self.title, self.dock]        # шапки снега
@@ -1455,6 +1482,30 @@ class MainWindow(QWidget):
                 self.toast.announce(found)
                 self.pages["updates"].auto(found)
         run_async(lambda: check_updates(self.cfg), done)
+
+    def check_now(self):
+        """Проверка по просьбе человека: без перезапуска и мимо кэша."""
+        if not self.version_tag.isEnabled():
+            return
+        self.version_tag.setEnabled(False)
+        releases.expire()
+        cfg = self.cfg
+
+        def done(result, error):
+            self.version_tag.setEnabled(True)
+            if error:
+                warn(self, tr("Не удалось проверить обновления:\n{e}").format(e=tr(str(error))))
+                return
+            release, found = result
+            self.pages["updates"].set_found(found)
+            if release:
+                self.updates.release = release
+                QTimer.singleShot(300, self.updates.install)     # сама проверка к этому времени уже закончилась
+            elif found:
+                self.go("updates")
+            else:
+                info(self, "У вас последняя версия, обновлений нет.")
+        run_async(lambda: (updater.check(__version__), check_updates(cfg)), done)
 
     def show_status(self):
         self.badge.show_level(gate.level(), tr(gate.TITLES[gate.level()]))

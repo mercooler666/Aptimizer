@@ -112,6 +112,7 @@ class UpdatesPage(QWidget):
         if self.busy or not items:
             return
         if items[0][4] == "app":                        # программа обновляется сама, без страницы GitHub
+            self.window().updates.release = None        # спросить заново: могла выйти ещё более новая
             self.window().updates.install()
             return
         self.busy = True

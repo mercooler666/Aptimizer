@@ -19,18 +19,26 @@ from .i18n import tr
 
 
 # ---------------------------------------------------------------- порядок
-def default_layout(groups) -> list:
+def default_layout(groups, hidden=()) -> list:
     """По папке на категорию; категория из одного приложения — просто значок."""
-    return [{"name": title, "apps": [k for k, *_ in items]} if len(items) > 1 else items[0][0]
-            for title, _cols, items in groups]
+    items = [{"name": title, "apps": [k for k, *_ in apps]} if len(apps) > 1 else apps[0][0]
+             for title, _cols, apps in groups]
+    return without(items, set(hidden))
 
 
-def load(groups, saved: dict) -> list:
+def without(items: list, keys: set) -> list:
+    """Раскладка без убранных ярлыков."""
+    out = [{"name": i["name"], "apps": [k for k in i["apps"] if k not in keys]} if isinstance(i, dict) else i
+           for i in items if isinstance(i, dict) or i not in keys]
+    return tidy(out)
+
+
+def load(groups, saved: dict, hidden=()) -> list:
     """Сохранённая раскладка: лишнее выбрасывается, новые приложения добавляются, пустые папки исчезают."""
     raw = saved.get("items")
     if not isinstance(raw, list):
-        return default_layout(groups)
-    known = [k for _title, _cols, items in groups for k, *_ in items]
+        return default_layout(groups, hidden)
+    known = [k for _title, _cols, items in groups for k, *_ in items if k not in hidden]
     used: set = set()
 
     def take(key):
@@ -154,12 +162,41 @@ class FolderTile(tiles.GlassTile):
         self.draw_caption(p, hot)
 
 
+class Trash(QWidget):
+    """Крестик наверху, пока значок тащат: отпустить на него — убрать ярлык."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.resize(120, 96)
+        self.hot = False
+        self.hide()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        centre = QPointF(self.width() / 2, 34)
+        radius = 33 if self.hot else 28
+        p.setPen(QPen(QColor(255, 255, 255, 190), 1.5))
+        p.setBrush(QColor(255, 69, 58, 255 if self.hot else 200))
+        p.drawEllipse(centre, radius, radius)
+        p.setPen(QPen(QColor("white"), 4, Qt.SolidLine, Qt.RoundCap))
+        for dx in (-10, 10):
+            p.drawLine(centre + QPointF(-dx, -10), centre + QPointF(dx, 10))
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 0, 0, 170))
+        p.drawRoundedRect(QRectF(24, 70, self.width() - 48, 22), 11, 11)
+        p.setPen(QColor("white"))
+        p.drawText(QRectF(24, 70, self.width() - 48, 22), Qt.AlignCenter, tr("Удалить"))
+
+
 class DragSort(QObject):
     """Фильтр событий значков: короткое нажатие открывает, протяжка переносит."""
 
     def __init__(self, home):
         super().__init__(home)
         self.home, self.tile, self.start, self.ghost = home, None, QPoint(), None
+        self.trash = None
 
     def eventFilter(self, tile, e):
         kind = e.type()
@@ -172,6 +209,8 @@ class DragSort(QObject):
             if self.ghost is None:
                 self.lift(tile)
             self.ghost.move(self.home.mapFromGlobal(pos) - QPoint(self.ghost.width() // 2, 30))
+            self.trash.hot = self.over_trash(pos)
+            self.trash.update()
             return True
         elif kind == QEvent.MouseButtonRelease and e.button() == Qt.LeftButton:
             self.tile = None
@@ -180,11 +219,25 @@ class DragSort(QObject):
                 self.ghost = None
                 tile.setGraphicsEffect(None)
                 tile.setDown(False)                         # без этого отпускание считалось бы щелчком
-                self.home.drop(tile, e.globalPosition().toPoint())
+                over = self.over_trash(e.globalPosition().toPoint())
+                self.trash.hide()
+                if over:
+                    self.home.discard(tile)
+                else:
+                    self.home.drop(tile, e.globalPosition().toPoint())
                 return True
         return False
 
+    def over_trash(self, pos) -> bool:
+        return self.trash.geometry().contains(self.home.mapFromGlobal(pos))
+
     def lift(self, tile):
+        if self.trash is None:
+            self.trash = Trash(self.home)
+        self.trash.hot = False
+        self.trash.move((self.home.width() - self.trash.width()) // 2, 22)
+        self.trash.show()
+        self.trash.raise_()
         self.ghost = QLabel(self.home)
         self.ghost.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.ghost.setStyleSheet("background: transparent;")
@@ -192,6 +245,7 @@ class DragSort(QObject):
         self.ghost.resize(tile.size())
         self.ghost.show()
         self.ghost.raise_()
+        self.trash.raise_()                          # крестик виден и под значком
         dim = QGraphicsOpacityEffect(tile)
         dim.setOpacity(0.25)
         tile.setGraphicsEffect(dim)
