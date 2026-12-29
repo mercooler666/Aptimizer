@@ -11,7 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QStackedWidget
 
 from . import tiles
-from .core import boost, cleaner, fps, monitor, system
+from .core import boost, cleaner, fps, monitor, perf, system
 from .core.config import Config
 from .ui_common import *  # noqa: F403
 
@@ -140,7 +140,7 @@ class BoostPage(QWidget):
         texts = {"frames": (tr("лимит ") + now["maxFPS"]) if "maxFPS" in now else "",
                  "graphics": tr("можно облегчить: ") + str(more) if more else tr("уже на минимуме"),
                  "engine": ("DCS Control " + ver.split("-")[0]) if exe else tr("не установлен"),
-                 "cpu": on(self.cfg.auto_priority or self.cfg.boost_on), "memory": on(self.cfg.boost_free),
+                 "cpu": on(self.cfg.auto_priority or self.cfg.boost_on or self.cfg.unpark), "memory": on(self.cfg.boost_free),
                  "mode": self.cfg.boost_mode or tr("не менять"),
                  "scripts": tr("хуков: ") + str(len(hooks))}
         for key, note in self.notes.items():
@@ -221,6 +221,14 @@ class BoostPage(QWidget):
         h.addWidget(box)
         h.addStretch()
         v.addLayout(h)
+        self.check(v, "Не давать Windows усыплять ядра во время игры", "unpark")
+        v.addWidget(label("Меняет скрытую настройку плана электропитания и возвращает её после выхода из DCS. "
+                          "Может убрать мелкие рывки; прирост кадров не обещаем.", "muted", True))
+        if perf.failed:
+            v.addWidget(label("Windows не дала изменить план электропитания: запустите Aptimizer от имени администратора.", None, True))
+        self.check(v, "Ставить DCS высокий приоритет у видеокарты", "gpu_priority")
+        v.addWidget(label("Если в VR через Virtual Desktop картинка станет дёргаться, снимите эту галочку. "
+                          "Приоритет памяти у DCS держится обычный: выше него в Windows не бывает.", "muted", True))
         self.check(v, "Убирать фоновые программы на задний план", "boost_on")
         cores = len(boost.efficiency_cpus())
         v.addWidget(label(tr("Энергоэффективных ядер: {n}. Программы из списка переедут на них с пониженным приоритетом.").format(n=cores) if cores
@@ -417,7 +425,8 @@ class BoostPage(QWidget):
         lines = [tr("Перенести на задний план: ") + (", ".join(p["move"]) or none),
                  tr("Закрыть: ") + (", ".join(p["close"]) or none),
                  tr("Режим монитора: ") + (p["mode"] or tr("не менять")),
-                 tr("Приоритет DCS: ") + (self.cfg.dcs_priority if self.cfg.auto_priority else tr("не менять"))]
+                 tr("Приоритет DCS: ") + (self.cfg.dcs_priority if self.cfg.auto_priority else tr("не менять")),
+                 tr("Ядра процессора: ") + tr("не усыплять во время игры" if self.cfg.unpark else "не менять")]
         info(self, "\n".join(lines))
 
     def undo(self):

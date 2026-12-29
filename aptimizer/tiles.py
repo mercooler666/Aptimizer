@@ -455,6 +455,9 @@ class GlassTile(_Button):
         f.setPixelSize(14 if self.side > 80 else 13 if self.side >= 64 else 11)
         p.setFont(f)
         area, flags = QRectF(0, self.side + 5, self.width(), 32), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap
+        while f.pixelSize() > 10 and p.boundingRect(area, flags, tr(self.text_ru)).height() > area.height():
+            f.setPixelSize(f.pixelSize() - 1)           # длинное название в две строки иначе обрезается снизу
+            p.setFont(f)
         halo = QColor(0, 0, 0, 170) if theme.NAME == "dark" else QColor(255, 255, 255, 190)
         p.setPen(halo)                                   # ореол: подпись читается и на светлом фюзеляже
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (1, 1)):

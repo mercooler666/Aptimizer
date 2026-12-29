@@ -77,7 +77,7 @@ def from_log(text: str, running: bool, power_ok: bool | None = None) -> list[Fin
 
     if "CPU HAS PARKED LOGICAL CORES" in text:
         add("warn", (FPS, VR), "Windows паркует ядра процессора", "CPU HAS PARKED LOGICAL CORES",
-            "План питания уже подходящий, поэтому дело в скрытом параметре плана. В командной строке от администратора: powercfg /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES 100, затем powercfg /setactive SCHEME_CURRENT" if power_ok else
+            "План питания уже подходящий, поэтому дело в скрытом параметре плана. Включите «Не давать Windows усыплять ядра во время игры» в разделе «Оптимизация → Процессор»." if power_ok else
             "DCS сама предупреждает, что это даёт фризы. Включите план «Высокая производительность».")
     if "hypervisor is active" in text:
         add("info", (FPS,), "Включена виртуализация Windows (гипервизор)", "hypervisor is active",

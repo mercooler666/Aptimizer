@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import cleaner, system
+from . import cleaner, perf, system
 from .config import data_dir
 from .paths import env_dir
 
@@ -21,7 +21,7 @@ def _stamp(game: Path) -> str:
     return f"{system.game_version(game)}|{gpu.get('driver', '')}"
 
 
-def launch(user: Path | None, game: Path | None) -> dict:
+def launch(user: Path | None, game: Path | None, cfg=None) -> dict:
     """Возвращает, что сделано: running — игра уже шла, freed — освобождено байт, shaders — чистили ли шейдеры."""
     if cleaner.dcs_running():
         system.set_dcs_priority("high")
@@ -41,6 +41,8 @@ def launch(user: Path | None, game: Path | None) -> dict:
             folders += [user / "fxo", user / "metashaders2"]
         folders.append(env_dir("LOCALAPPDATA", "NVIDIA", "DXCache"))
     freed = sum(cleaner.clear_dir(f)[0] for f in folders if f and f.is_dir())
+    if cfg:
+        perf.launching(cfg)
     system.launch_dcs(game, high=True)
     state.write_text(json.dumps({"stamp": now}), "utf-8")
     return {"running": False, "freed": freed, "shaders": shaders}

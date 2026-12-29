@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
 from .account import AccessNote, AccountBox, LoginPage
 from .core import gate, lights
+from .core import perf
 from . import i18n, logo, theme
 from . import __version__
 from .core import dcsrun, releases, updater
@@ -491,6 +492,7 @@ class GameModePage(QWidget):
         if self.cfg.kill_list and ask(self, "Закрыть фоновые программы из списка перед запуском?"):
             system.close_processes(self.cfg.kill_list)
         try:
+            perf.launching(self.cfg)
             system.launch_dcs(self.cfg.game, high=self.cfg.dcs_priority == "high")
         except (OSError, FileNotFoundError) as e:
             warn(self, str(e))
@@ -1352,6 +1354,7 @@ class MainWindow(QWidget):
         if r and self.cfg.auto_priority and system.dcs_priority_differs(level):
             system.set_dcs_priority(level)
         try:
+            perf.tick(self.cfg, r)                   # парковка ядер и приоритет у видеокарты
             boost.tick(self.cfg, r)                  # фоновые программы и монитор на время полёта
         except OSError:
             pass
@@ -1444,7 +1447,7 @@ class MainWindow(QWidget):
                 for later in (20000, 60000):             # DCS перезапускает себя через свой лаунчер
                     QTimer.singleShot(later, lambda: system.set_dcs_priority("high"))
             QToolTip.showText(at, text, self, QRect(), 8000)
-        run_async(lambda: dcsrun.launch(cfg.user, cfg.game), done)
+        run_async(lambda: dcsrun.launch(cfg.user, cfg.game, cfg), done)
 
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""

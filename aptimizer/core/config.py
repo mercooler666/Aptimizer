@@ -73,6 +73,8 @@ class Config:
     kill_list: list = field(default_factory=list)   # процессы, закрываемые в игровом режиме
     auto_priority: bool = True                      # ставить DCS высокий приоритет автоматически
     dcs_priority: str = "high"      # какой именно: normal / above / high
+    unpark: bool = True             # не давать Windows усыплять ядра процессора, пока идёт игра
+    gpu_priority: bool = True       # высокий приоритет DCS у видеокарты
     boost_on: bool = False          # переносить фоновые программы с быстрых ядер на время полёта
     boost_apps: list = field(default_factory=list)
     boost_free: bool = False        # закрывать программы при запуске DCS

@@ -209,6 +209,14 @@ ROWS += (
     ('Карточки модов с сортировкой', 'Mod cards with sorting', 'Картки модів із сортуванням'),
     ('Получить {v}', 'Get {v}', 'Отримати {v}'),
     ('Получить VIP', 'Get VIP', 'Отримати VIP'),
+    ('Не давать Windows усыплять ядра во время игры', 'Keep Windows from parking CPU cores during the game', 'Не давати Windows присипляти ядра під час гри'),
+    ('Меняет скрытую настройку плана электропитания и возвращает её после выхода из DCS. Может убрать мелкие рывки; прирост кадров не обещаем.', 'Changes a hidden power plan setting and puts it back after you quit DCS. It may remove small stutters; no frame rate gain is promised.', 'Змінює прихований параметр плану живлення й повертає його після виходу з DCS. Може прибрати дрібні ривки; приросту кадрів не обіцяємо.'),
+    ('Windows не дала изменить план электропитания: запустите Aptimizer от имени администратора.', 'Windows refused to change the power plan: run Aptimizer as administrator.', 'Windows не дала змінити план живлення: запустіть Aptimizer від імені адміністратора.'),
+    ('Ставить DCS высокий приоритет у видеокарты', 'Give DCS high GPU priority', 'Ставити DCS високий пріоритет у відеокарти'),
+    ('Если в VR через Virtual Desktop картинка станет дёргаться, снимите эту галочку. Приоритет памяти у DCS держится обычный: выше него в Windows не бывает.', 'If the picture stutters in VR through Virtual Desktop, clear this box. DCS keeps normal memory priority: Windows has nothing higher.', 'Якщо у VR через Virtual Desktop картинка почне смикатися, зніміть цю позначку. Пріоритет пам’яті в DCS лишається звичайним: вищого у Windows немає.'),
+    ('Ядра процессора: ', 'CPU cores: ', 'Ядра процесора: '),
+    ('не усыплять во время игры', 'not parked during the game', 'не присипляти під час гри'),
+    ('План питания уже подходящий, поэтому дело в скрытом параметре плана. Включите «Не давать Windows усыплять ядра во время игры» в разделе «Оптимизация → Процессор».', 'The power plan is already right, so a hidden plan setting is the cause. Turn on "Keep Windows from parking CPU cores during the game" in Optimization → Processor.', 'План живлення вже правильний, тож справа у прихованому параметрі плану. Увімкніть «Не давати Windows присипляти ядра під час гри» в розділі «Оптимізація → Процесор».'),
 )
 
 for ru, en, uk in ROWS:
