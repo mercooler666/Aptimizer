@@ -27,6 +27,8 @@ PREFIX = "Mods/aircraft/RAH-66_Comanche/"
 HOOK = "Scripts/Hooks/RAH66_HMD.lua"             # передаёт в кабину, куда смотрит лётчик
 MODS = ("rah66",)
 MODEL = PREFIX + "Shapes/RAH66_AI.edm"
+TGP = PREFIX + "bin/TGP.dll"                       # камера прицела (TGP.dll из AH-6L): в релизе её нет, переносится из прежней копии
+TGP_FLAG = PREFIX + "Cockpit/Scripts/tgp_present.lua"
 CREW = PREFIX + "crew.delta"                     # как посадить в модель пилотов из DCS самого пользователя
 CREW_SOURCE = "CoreMods/aircraft/AH-64D/Shapes/ah-64d_bl2.edm"      # только этот файл игры и разрешено читать
 
@@ -108,6 +110,23 @@ def seat_crew(user: Path, game: Path | None) -> str:
     return ""
 
 
+def attach_camera(user: Path, dll: bytes) -> bool:
+    """Кладёт TGP.dll в мод и включает камеру. False — версия мода камеру не поддерживает."""
+    entry, flag = user / PREFIX / "entry.lua", user / TGP_FLAG
+    if not (dll and entry.is_file() and flag.is_file()):
+        return False
+    text = entry.read_bytes()
+    if b'"TGP"' not in text:
+        if text.count(b'{ "RAH66_FM" }') != 1:
+            return False
+        text = text.replace(b'{ "RAH66_FM" }', b'{ "RAH66_FM", "TGP" }')
+    (user / TGP).parent.mkdir(parents=True, exist_ok=True)
+    (user / TGP).write_bytes(dll)
+    entry.write_bytes(text)
+    flag.write_text("RAH_TGP = true\n", "ascii")
+    return True
+
+
 def install(user: Path, key: str, rel: Latest, backups: Path | None = None, game: Path | None = None) -> str:
     _guard(user)
     if not rel.asset:
@@ -120,13 +139,16 @@ def install(user: Path, key: str, rel: Latest, backups: Path | None = None, game
             for n in files:
                 if ".." in PurePosixPath(n).parts or ":" in n or "\\" in n or not (n.startswith(PREFIX) or n == HOOK):
                     raise ModsError("Архив мода содержит неожиданные файлы — установка отменена")
+            dll = (user / TGP).read_bytes() if (user / TGP).is_file() else b""     # до переноса старой папки в бэкапы
             if (user / PREFIX).is_dir():
                 _keep(user / PREFIX)
             for n in files:
                 dest = user / n
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(z.read(n))
-    return seat_crew(user, game)
+    note = seat_crew(user, game)
+    attach_camera(user, dll)
+    return note
 
 
 def remove(user: Path, key: str = "rah66", backups: Path | None = None) -> None:

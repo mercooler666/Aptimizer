@@ -6,13 +6,52 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint
 
+from PySide6.QtWidgets import QGridLayout
+
 from .core import gate
 from .ui_common import *  # noqa: F403
 from .updates import Toast
 
-HOW = ("Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP и будущие личные моды автора.",
-       "Чтобы получить доступ, напишите автору (Aldo_Apache) в Instagram или TikTok, затем войдите в аккаунт в Настройках.")
-CONTACTS = (("Instagram", "https://www.instagram.com/aldo_apache_7734/"), ("TikTok", "https://www.tiktok.com/@aldo_apache_7734"))
+HOW = ("Basic — открыт всем, без входа. Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP и будущие личные моды автора.",
+       "Чтобы получить Premium, зарегистрируйтесь в Настройках → Аккаунт и отправьте свой логин автору (Aldo_Apache).")
+CONTACTS = (("Discord", "https://discord.gg/aRBMcYChf9"), ("Telegram", "https://t.me/aldo_apache_7734"),
+            ("TikTok", "https://www.tiktok.com/@aldo_apache_7734"), ("Instagram", "https://www.instagram.com/aldo_apache_7734/"))
+
+
+def contacts() -> QGridLayout:
+    grid = QGridLayout()
+    for i, (name, url) in enumerate(CONTACTS):
+        b = QPushButton(name)
+        b.clicked.connect(lambda _=False, u=url: QDesktopServices.openUrl(QUrl(u)))
+        grid.addWidget(b, i // 2, i % 2)
+    return grid
+
+
+class PremiumDialog(QDialog):
+    """Открывается на закрытом моде: как получить доступ и куда писать."""
+
+    def __init__(self, parent, login=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Доступ к модам"))
+        self.setMinimumWidth(440)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(22, 18, 22, 18)
+        v.setSpacing(10)
+        v.addWidget(label("Как получить доступ", "title"))
+        for text in HOW:
+            v.addWidget(label(tr(text), "muted", True))
+        v.addLayout(contacts())
+        row = QHBoxLayout()
+        row.addStretch()
+        if login and not gate.session():
+            sign = QPushButton("Войти или зарегистрироваться")
+            sign.setObjectName("primary")
+            sign.clicked.connect(lambda: (self.accept(), login()))
+            row.addWidget(sign)
+        close = QPushButton("Закрыть")
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        v.addLayout(row)
 
 
 class AccountBox(QWidget):
@@ -161,11 +200,8 @@ class AccessNote(Toast):
             line = label(tr(text), "muted", True)
             line.setFixedWidth(296)
             self.rows.addWidget(line)
+        self.rows.addLayout(contacts())
         row = QHBoxLayout()
-        for name, url in CONTACTS:
-            b = QPushButton(name)
-            b.clicked.connect(lambda _=False, u=url: QDesktopServices.openUrl(QUrl(u)))
-            row.addWidget(b)
         sign = QPushButton("Войти")
         sign.clicked.connect(lambda: self.go("login"))
         row.addWidget(sign)

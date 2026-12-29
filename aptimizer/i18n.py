@@ -61,7 +61,7 @@ def rule(pattern: str, repl: str, lang: str = "en") -> None:
     RULES[lang].append((re.compile(pattern, re.S), repl))
 
 
-from . import i18n_en, i18n_uk  # noqa: E402,F401  (заполняют словари и RULES)
+from . import i18n_en, i18n_uk, i18n_ui  # noqa: E402,F401  (заполняют словари и RULES)
 
 rule(r"Программа не найдена: (.+)", r"Program not found: \1")
 rule(r"Программа не найдена: (.+)", r"Програму не знайдено: \1", "uk")

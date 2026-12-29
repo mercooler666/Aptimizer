@@ -369,8 +369,9 @@ class ApachePage(QWidget):
             self.arrange()
 
     def picked(self, on: bool) -> list[str]:
-        """Отмеченные: ставить можно любой (повторная установка обновляет), удалять — только стоящий."""
-        return [k for k, b in self.boxes.items() if b.isChecked() and (on or installed(self.cfg, k))]
+        """Отмеченные: пачкой ставится только отсутствующее (своя или свежая версия не перезаписывается),
+        удаляется только стоящее. Обновить один мод можно на его странице."""
+        return [k for k, b in self.boxes.items() if b.isChecked() and installed(self.cfg, k) != on]
 
     def count(self, *_):
         marked = sum(b.isChecked() for b in self.boxes.values())

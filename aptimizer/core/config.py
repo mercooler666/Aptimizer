@@ -10,7 +10,9 @@ import sys
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
-from . import paths
+from . import flavor, paths
+
+DOCK = ("home", "mods", "optimize", "service", "settings")
 
 
 def data_dir() -> Path:
@@ -59,6 +61,9 @@ def _copy_old_backups(kind: str, dest: Path) -> None:
                 pass
 
 
+UI_VERSION = 2
+
+
 @dataclass
 class Config:
     user_dir: str = ""
@@ -94,10 +99,15 @@ class Config:
     home_order: dict = field(default_factory=dict)   # {"items": значки и папки главной}
     wallpaper: str = ""                             # обои главной: "" — самолёт
     home_hidden: list = field(default_factory=list)  # ярлыки, убранные на крестик
-    dock: list = field(default_factory=lambda: ["home", "clean", "apache", "updates", "monitor", "game", "chat", "settings"])
+    dock: list = field(default_factory=lambda: list(DOCK))
     winter: bool = True                             # снег и сугробы поверх окна
     weather_widget: bool = False                    # виджет погоды на главной (город по IP)
     widgets: list = field(default_factory=list)     # виджеты главной: тип, место, размер
+    my_pdfs: list = field(default_factory=list)     # свои PDF в FAQ
+    posters_dir: str = ""                           # папка пользователя с картинками для обоев
+    ui_v: int = 0           # 2 — интерфейс 0.10: раскладка главной уже обновлена
+    tour_v: int = 0         # 1 — подсказки после обновления уже показаны
+    shortcut: bool = True   # ярлык на рабочем столе
     dock_updates: bool = False      # значок «Обновления» уже добавлен в прежний Dock
     lang_v: int = 0         # 1 — язык по умолчанию уже переведён на английский
     ai_provider: str = "aptimizer"
@@ -114,6 +124,7 @@ class Config:
     @classmethod
     def load(cls) -> "Config":
         f = data_dir() / "config.json"
+        first = not f.is_file()
         cfg = cls()
         if f.is_file():
             try:
@@ -124,6 +135,12 @@ class Config:
                 cfg._extra = {k: v for k, v in raw.items() if k not in asdict(cfg)}
             except (OSError, ValueError):
                 pass
+        if first:
+            cfg.ui_v, cfg.dock_updates = UI_VERSION, True     # значка обновлений в Dock не нужна
+        elif cfg.ui_v < UI_VERSION:                  # один раз после обновления: новая главная и Dock
+            cfg.dock, cfg.home_order, cfg.home_hidden = list(DOCK), {}, []
+            cfg.menu_enabled, cfg.menu_hidden, cfg.ui_v = False, True, UI_VERSION
+            cfg.dock_updates = True
         if cfg.lang_v < 1 or cfg.lang not in ("en", "ru", "uk"):
             cfg.lang, cfg.lang_v = "en", 1
         if cfg.ai_v < 1:

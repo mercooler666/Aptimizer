@@ -401,7 +401,8 @@ class Home(QWidget):
 
     def place(self):
         cw, ch, left, columns, rows = self.metrics()
-        self.spots = homegrid.arrange(self.items, self.cells, columns, rows, columns)
+        self.spots = homegrid.arrange(self.items, self.cells, columns, rows,
+                                      min(columns, 6))
         bottom = self.panel.height() - 8 - (self.size_px + 36)
         for tile, (col, up) in zip(self.tiles, self.spots):
             tile.move(left + col * cw + (cw - tile.width()) // 2, bottom - up * ch)

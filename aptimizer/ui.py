@@ -40,7 +40,14 @@ from .winter import Winter
 from .ui_hangar import HangarModPage
 from .ui_liveries import LiveriesPage
 from .ui_extra import BoomPage, SmokePage
-from .ui_hub import ApachePage, GarlandPage, HubPage
+from .ui_hub import ApachePage, GarlandPage
+from .ui_catalog import ModsPage
+from .ui_optimize import AdvicePage, OptimizePage, ask_mode
+from .ui_service import ServicePage, WhatPage
+from .ui_docs import DocsPage
+from .ui_settings import SettingsPage
+from .tour import Tour
+from .core import shortcut
 from .ui_mods import LibraryPage, SavedModsPage
 from .ui_monitor import MonitorPage
 from .ui_mymods import MyModPage
@@ -287,166 +294,6 @@ class ControlsPage(QWidget):
             return
         info(self, f"Импортировано файлов: {n}." + (f"\nПрежние файлы сохранены:\n{backup}" if backup else ""))
         self.reload()
-
-
-class SettingsPage(QWidget):
-    changed = Signal()
-    language = Signal(str)
-    look = Signal()          # сменили обои
-    extras = Signal()        # зима и виджет погоды
-    check = Signal()         # проверить обновления, не перезапуская
-    restore = Signal()       # вернуть заводские ярлыки
-
-    def __init__(self, cfg: Config):
-        super().__init__()
-        self.cfg = cfg
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 8, 0, 8)
-        area = QScrollArea()                             # настроек больше, чем помещается в маленьком окне
-        area.setWidgetResizable(True)
-        area.setFrameShape(QFrame.NoFrame)
-        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        area.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
-        inner = QWidget()
-        area.setWidget(inner)
-        outer.addWidget(area)
-        v = QVBoxLayout(inner)
-        v.setContentsMargins(28, 16, 28, 16)
-        v.setSpacing(12)
-        v.addLayout(page_header("Настройки", "Язык интерфейса и пути к DCS. Пути находятся автоматически."))
-        v.addWidget(QLabel("Язык"))
-        lang = _QComboBox()
-        lang.setIconSize(QSize(30, 20))
-        lang.addItem("English", "en")
-        lang.addItem(logo.flag("ua"), "Русский", "ru")       # соответствие флаг → язык задано намеренно
-        lang.addItem(logo.flag("ru"), "Українська", "uk")
-        lang.setCurrentIndex(max(0, lang.findData(cfg.lang)))
-        lang.activated.connect(lambda _: self.language.emit(lang.currentData()))
-        v.addWidget(lang)
-        v.addSpacing(10)
-        self.account = AccountBox()
-        v.addWidget(self.account)
-        v.addSpacing(10)
-        v.addWidget(QLabel("Обои главного экрана"))
-        v.addLayout(self._wallpaper_row())
-        v.addSpacing(10)
-        self.user = self._path_row(v, "Saved Games\\DCS", "user_dir", paths.find_user_dirs())
-        self.game = self._path_row(v, "Папка игры (DCSWorld)", "game_dir", paths.find_game_dirs())
-        self.store = self._path_row(v, "Хранилище модов и ливрей (внутри как Saved Games\\DCS)", "storage_dir", [])
-        self.src_g = self._path_row(v, "Источник модов для CoreMods (папка игры)", "src_game", [])
-        self.menu_box = QCheckBox("Боковое меню (Ctrl+B)")
-        self.menu_box.setChecked(cfg.menu_enabled)
-        self.menu_box.toggled.connect(lambda on: (setattr(cfg, "menu_enabled", on), setattr(cfg, "menu_hidden", not on),
-                                                  cfg.save(), self.extras.emit()))
-        v.addWidget(self.menu_box)
-        winter = QCheckBox("Зимний режим: снежинки и сугробы")
-        winter.setChecked(cfg.winter)
-        winter.toggled.connect(lambda on: (setattr(cfg, "winter", on), cfg.save(), self.extras.emit()))
-        v.addWidget(winter)
-        self.weather_box = QCheckBox("Виджет погоды на главном экране")
-        self.weather_box.setChecked(cfg.weather_widget)
-        self.weather_box.toggled.connect(lambda on: (setattr(cfg, "weather_widget", on), cfg.save(), self.extras.emit()))
-        v.addWidget(self.weather_box)
-        v.addWidget(label("Город определяется по вашему IP-адресу: для этого он уходит на ipwho.is, а прогноз берётся с open-meteo.com.", "muted", True))
-        auto = QCheckBox("Обновлять моды при запуске")
-        auto.setChecked(cfg.auto_update)
-        auto.toggled.connect(lambda on: (setattr(cfg, "auto_update", on), cfg.save()))
-        v.addWidget(auto)
-        sound = QCheckBox("Звук, когда вышло обновление")
-        sound.setChecked(cfg.update_sound)
-        sound.toggled.connect(lambda on: (setattr(cfg, "update_sound", on), cfg.save()))
-        v.addWidget(sound)
-        row = QHBoxLayout()
-        check = QPushButton("Проверить обновления")
-        check.clicked.connect(self.check.emit)
-        row.addWidget(check)
-        restore = QPushButton("Восстановить заводские ярлыки")
-        restore.clicked.connect(self.ask_restore)
-        row.addWidget(restore)
-        row.addStretch()
-        v.addLayout(row)
-        v.addStretch()
-        save = QPushButton("Сохранить")
-        save.setObjectName("primary")
-        save.clicked.connect(self.save)
-        h = QHBoxLayout()
-        h.addStretch()
-        h.addWidget(save)
-        v.addLayout(h)
-
-    def ask_restore(self):
-        if ask(self, tr("Вернуть все ярлыки, папки и Dock как после установки? Моды, аккаунт и пути не меняются.")):
-            self.restore.emit()
-
-    def _wallpaper_row(self):
-        self.walls = _QComboBox()
-        for value, name in [("", "Самолёт (по умолчанию)"), ("none", "Без картинки")] + [(k, v[0]) for k, v in wallpaper.PRESETS.items()]:
-            self.walls.addItem(tr(name), value)
-        self.walls.addItem(tr("Своя картинка"), "file")
-        self._show_wallpaper()
-        self.walls.activated.connect(lambda _: self.set_wallpaper(self.walls.currentData()))
-        pick = QPushButton("Выбрать картинку…")
-        pick.clicked.connect(lambda: self.set_wallpaper("file"))
-        h = QHBoxLayout()
-        h.addWidget(self.walls, 1)
-        h.addWidget(pick)
-        return h
-
-    def _show_wallpaper(self):
-        index = self.walls.findData(self.cfg.wallpaper)
-        self.walls.setCurrentIndex(index if index >= 0 else self.walls.findData("file"))
-
-    def set_wallpaper(self, value):
-        if value == "file":
-            shots = self.cfg.user / "ScreenShots" if self.cfg.user else None
-            start = str(shots) if shots and shots.is_dir() else ""
-            path, _ = QFileDialog.getOpenFileName(self, tr("Выбрать картинку"), start, "*.png *.jpg *.jpeg *.bmp *.webp")
-            if not path:
-                self._show_wallpaper()
-                return
-            try:
-                value = wallpaper.adopt(path)
-            except OSError as e:
-                warn(self, str(e))
-                self._show_wallpaper()
-                return
-        self.cfg.wallpaper = value
-        self.cfg.save()
-        wallpaper.set_current(value)
-        self._show_wallpaper()
-        self.look.emit()
-
-    def _path_row(self, v, title, attr, found):
-        v.addWidget(QLabel(title))
-        h = QHBoxLayout()
-        cb = QComboBox()
-        cb.setEditable(True)
-        cb.setInsertPolicy(QComboBox.NoInsert)
-        for p in found:
-            cb.addItem(str(p))
-        cb.setCurrentText(getattr(self.cfg, attr))
-        cb.setSizePolicy(cb.sizePolicy().horizontalPolicy(), cb.sizePolicy().verticalPolicy())
-        br = QPushButton("…")
-        br.setObjectName("icon")
-        br.setFixedWidth(40)
-
-        def pick():
-            d = QFileDialog.getExistingDirectory(self, title, cb.currentText())
-            if d:
-                cb.setCurrentText(os.path.normpath(d))
-        br.clicked.connect(pick)
-        h.addWidget(cb, 1)
-        h.addWidget(br)
-        v.addLayout(h)
-        cb.attr = attr
-        return cb
-
-    def save(self):
-        for cb in (self.user, self.game, self.store, self.src_g):
-            setattr(self.cfg, cb.attr, cb.currentText().strip())
-        self.cfg.save()
-        info(self, "Сохранено.")
-        self.changed.emit()
 
 
 def status_row(title, detail, state, advice="", button=None):
@@ -1088,58 +935,40 @@ HOME = (("clean", "clean", "Очистка", "Кеши, скриншоты, по
         ("hangar", "hangar", "Ангар", "Управление, пресеты, DLSS, игра"),
         ("doctor", "diag", "Диагностика", "Поиск проблем, система, ИИ"),
         ("settings", "settings", "Настройки", "Язык и пути к DCS"))
-FOLDERS = {
-    "mods": ("Моды", (("modsaved", "mods", "Saved Games", ""), ("modlib", "mods", "Библиотека", ""),
-                      ("apache", "mods", "Apache mods", ""), ("liveries", "livery", "Ливреи", ""))),
-    "apmods": ("Apache mods", (("apache_back", "mods", "← Apache mods", ""), ("phone_f15", "phone", "iPhone F-15", ""),
-                               ("phone_mig29", "phone", "MiG-29", ""), ("phone_tf51", "phone", "TF-51D", ""), ("pixel", "phone", "Pixel 11", ""), ("rah66", "mods", "RAH-66", ""), ("an225", "mods", "AN-225", ""), ("tbirds", "f15", "Thunderbirds", ""), ("anarchist", "mig", "Anarchist", ""), ("cocacola", "f15", "Coca-Cola", ""), ("garlands", "bulb", "Гирлянды", ""),
-                               ("cinecam", "camera", "Камера", ""),
-                               ("emptyhangar", "hangar", "VR-меню", ""), ("smoke", "clean", "Дым", ""),
-                               ("sonicboom", "game", "SonicBoom3D", ""))),
-    "hangar": ("Ангар", (("controls", "controls", "Управление", "Экспорт и импорт биндов"),
-                        ("presets", "presets", "Пресеты", "Настройки графики"),
-                        ("dlss", "dlss", "DLSS", "Версии DLL и пресет"),
-                        ("game", "game", "Игровой режим", "Приоритет и фоновые программы"),
-                        ("boost", "game", "Оптимизация", "Движок, ядра, видеопамять"),
-                        ("dev", "controls", "DevDCS", "Камеры из View.lua"),
-                        ("reshade", "game", "ReShade", ""))),
-    "doctor": ("Диагностика", (("trouble", "trouble", "Поиск проблем", "FPS, вылеты, VR"),
-                              ("diag", "diag", "Система", "VR-софт, Windows, железо"),
-                              ("ai", "ai", "ИИ-анализ", "Советы по настройкам"),
-                              ("monitor", "diag", "Мониторинг", "Загрузка ПК кругами"),
-                              ("ic", "diag", "Integrity check", ""),
-                              ("repair", "diag", "Починка DCS", ""),
-                              ("chat", "diag", "ИИ-помощник", ""))),
-}
-PARENT = {child: folder for folder, (_, items) in FOLDERS.items() for child, *_ in items}
-PARENT.update(dict.fromkeys(lights.MODS, "apmods"))       # страницы гирлянд открываются из папки «Гирлянды»
-# главная: (группа, колонок, ((ключ, знак, название, подсказка), …)); ключ «clean:…» отмечает только эти пункты очистки
+# главная: (группа, колонок, ((ключ, знак, название, подсказка), …)). Папками — только главные моды и ливреи
 SHADERS = "fxo,meta,nv_dx,nv_gl,nv_compute,nv_driver,nv_prog,d3ds"
+_one = lambda key, glyph, name, hint: (name, 1, ((key, glyph, name, hint),))     # noqa: E731
 GROUPS = (
-    ("DCS World", 1, (("dcs", "dcs", "DCS World", "Запустить DCS World: очистить кеш и поднять приоритет"),)),
-    ("Очистка", 2, (("clean", "trash", "Кеши", "Кеши, скриншоты, повторы"), ("clean:shots", "photo", "Скриншоты", "Отметит только скриншоты"),
-                    ("clean:tracks", "replay", "Повторы", "Отметит только повторы"), ("clean:" + SHADERS, "spark", "Шейдеры", "Отметит только шейдеры"))),
-    ("Моды", 3, (("modsaved", "saved", "Saved Games", "Установленные моды"), ("modlib", "library", "Библиотека", "Включение и выключение"),
-                 ("apache", "apache", "Apache mods", "Мои моды"), ("liveries", "livery", "Ливреи", "Копирование и перенос"),
-                 ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"), ("phone_tf51", "f15", "TF-51D", "iPhone Duo — TF-51D Mustang"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"), ("tbirds", "f15", "Thunderbirds", 'Thunderbirds 2027 — F-15C'), ("anarchist", "mig", "Anarchist", 'Anarchist 7734 — MiG-29A'), ("cocacola", "library", "Coca-Cola", 'Coca-Cola New Year — C-130J'),
-                 ("garlands", "bulb", "Гирлянды", "IC: может не пройти"), ("cinecam", "video", "Камера", "Пролёты и кривые"),
-                 ("emptyhangar", "vr", "VR-меню", "Меню в VR без ангара"))),
-    ("Ангар", 2, (("controls", "gamepad", "Управление", "Экспорт и импорт биндов"), ("presets", "sliders", "Пресеты", "Настройки графики"),
-                  ("dlss", "chip", "DLSS", "Версии DLL и пресет"), ("game", "bolt", "Игровой режим", "Приоритет и фоновые программы"),
-                  ("boost", "spark", "Оптимизация", "Движок, ядра, видеопамять"),
-                  ("dev", "dev", "DevDCS", "Камеры из View.lua"),
-                  ("reshade", "reshade", "ReShade", ""))),
-    ("Диагностика", 2, (("trouble", "trouble", "Поиск проблем", "FPS, вылеты, VR"), ("diag", "pulse", "Система", "VR-софт, Windows, железо"),
-                        ("ai", "brain", "ИИ-анализ", "Советы по настройкам"), ("monitor", "monitor", "Мониторинг", "Загрузка ПК кругами"),
-                        ("repair", "repair", "Починка DCS", ""), ("chat", "chat", "ИИ-помощник", ""))),
-    ("Настройки", 1, (("settings", "gear", "Настройки", "Язык, пути, обои"),)),
-    ("Обновления", 1, (("updates", "download", "Обновления", "Что нужно обновить"),)),
-    ("Login", 1, (("login", "login", "Login", "Вход в аккаунт"),)),
+    _one("dcs", "dcs", "DCS World", "Запустить DCS World: очистить кеш и поднять приоритет"),
+    _one("mods", "apache", "Моды", "Все моды по авторам и категориям"),
+    _one("optimize", "bolt", "Оптимизация", "Ускорить DCS и освободить место"),
+    _one("service", "pulse", "Обслуживание", "Что случилось, проверки и ремонт"),
+    _one("faq", "library", "FAQ по DCS", "Руководства по самолётам"),
+    ("Моды Aldo Apache", 3, (("apache", "apache", "Все моды Aldo Apache", "Моды Aldo Apache"),
+                     ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"),
+                     ("phone_tf51", "f15", "TF-51D", "iPhone Duo — TF-51D Mustang"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"),
+                     ("rah66", "library", "RAH-66", "RAH-66 Comanche"),
+                     ("cinecam", "video", "Камера", "Пролёты и кривые"),
+                     ("garlands", "bulb", "Гирлянды", "IC: может не пройти"), ("emptyhangar", "vr", "VR-меню", "Меню в VR без ангара"),
+                     ("smoke", "smoke", "Дым", "Редактор дыма"), ("sonicboom", "boom", "SonicBoom3D", "Конус пара и удар"))),
+    ("Ливреи", 2, (("liveries", "livery", "Ливреи", "Копирование и перенос"),
+                   ("tbirds", "f15", "Thunderbirds", 'Thunderbirds 2027 — F-15C'), ("anarchist", "mig", "Anarchist", 'Anarchist 7734 — MiG-29A'),
+                   ("cocacola", "library", "Coca-Cola", 'Coca-Cola New Year — C-130J'))),
+    _one("settings", "gear", "Настройки", "Обои, язык, аккаунт, папки"),
     # ссылки автора: по одной в группе, чтобы лежали на главной значками, а не папкой
     *((name, 1, ((key, key, name, hint),)) for key, name, hint in (
         ("tiktok", "TikTok", "@aldo_apache_7734"), ("instagram", "Instagram", "@aldo_apache_7734"),
         ("youtube", "YouTube", "@aldo_apache_7734"), ("github", "GitHub", "mercooler666"))),
 )
+# из какого раздела открыта страница: сверху кнопка «назад»
+SECTION_NAMES = {"mods": "Моды", "optimize": "Оптимизация", "service": "Обслуживание", "settings": "Настройки"}
+UP = {**dict.fromkeys(("apache", "liveries", "modsaved", "modlib"), "mods"),
+      **dict.fromkeys(("advice", "clean", "game", "boost", "presets", "dlss", "reshade"), "optimize"),
+      **dict.fromkeys(("what", "trouble", "ai", "chat", "diag", "monitor", "ic", "repair", "controls", "dev"), "service"),
+      **dict.fromkeys(("updates", "login"), "settings"),
+      **dict.fromkeys(("phone_f15", "phone_mig29", "phone_tf51", "pixel", "rah66", "an225", "cinecam", "garlands",
+                       "emptyhangar", "smoke", "sonicboom", "tbirds", "anarchist", "cocacola"), "mods")}
+UP.update(dict.fromkeys(lights.MODS, "mods"))
 LINKS = {"tiktok": "https://www.tiktok.com/@aldo_apache_7734",
          "instagram": "https://www.instagram.com/aldo_apache_7734/",
          "youtube": "https://www.youtube.com/@aldo_apache_7734",
@@ -1191,7 +1020,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": HubPage(), "apache": ApachePage(self.cfg), "garlands": GarlandPage(self.cfg), **{k: MyModPage(self.cfg, k) for k in ("lights_su25", "lights_fa18c", "lights_mig29", "lights_superhornet")}, "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "phone_tf51": MyModPage(self.cfg, "tf51"), "pixel": MyModPage(self.cfg, "pixel"), "rah66": MyModPage(self.cfg, "rah66"), "an225": MyModPage(self.cfg, "an225"), "tbirds": MyModPage(self.cfg, "tbirds"), "anarchist": MyModPage(self.cfg, "anarchist"), "cocacola": MyModPage(self.cfg, "cocacola"),
+        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": ModsPage(self.cfg), "optimize": OptimizePage(), "advice": AdvicePage(self.cfg), "service": ServicePage(), "what": WhatPage(self.cfg), "faq": DocsPage(self.cfg), "apache": ApachePage(self.cfg), "garlands": GarlandPage(self.cfg), **{k: MyModPage(self.cfg, k) for k in ("lights_su25", "lights_fa18c", "lights_mig29", "lights_superhornet")}, "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "phone_tf51": MyModPage(self.cfg, "tf51"), "pixel": MyModPage(self.cfg, "pixel"), "rah66": MyModPage(self.cfg, "rah66"), "an225": MyModPage(self.cfg, "an225"), "tbirds": MyModPage(self.cfg, "tbirds"), "anarchist": MyModPage(self.cfg, "anarchist"), "cocacola": MyModPage(self.cfg, "cocacola"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
@@ -1201,7 +1030,8 @@ class MainWindow(QWidget):
         for key in ui_devlog.KEYS:                 # у каждой карточки мода — вкладка Devlog
             if key in self.pages:
                 self.pages[key] = ui_devlog.Tabbed(self.pages[key], key)
-        self.pages["mods"].opened.connect(self.go)
+        for key in ("mods", "optimize", "service", "what", "settings"):
+            self.pages[key].opened.connect(self.go)
         self.pages["updates"].opened.connect(self.go)
         self.pages["chat"].opened.connect(self.go)
         self.pages["apache"].opened.connect(self.go)
@@ -1218,8 +1048,7 @@ class MainWindow(QWidget):
         root = QHBoxLayout()
         root.setSpacing(16)
         outer.addLayout(root, 1)
-        root.addWidget(self._sidebar())
-        self.side.setVisible(self.cfg.menu_enabled and not self.cfg.menu_hidden)
+        self._sidebar()
         right = QVBoxLayout()
         right.setSpacing(12)
         right.addLayout(self._top_bar())
@@ -1269,6 +1098,7 @@ class MainWindow(QWidget):
         self.version_tag.clicked.connect(self.check_now)
         self.pages["settings"].check.connect(self.check_now)
         self.pages["settings"].restore.connect(lambda: self.home.restore())
+        self.pages["settings"].tour.connect(self.show_tour)
         self.version_tag.adjustSize()
         self.winter = Winter(self)
         self.winter.caps = [self.title, self.dock]        # шапки снега
@@ -1284,6 +1114,10 @@ class MainWindow(QWidget):
         self.toast = Toast(self)
         self.toast.opened.connect(self.go)
         self.access = AccessNote(self)
+        self.tour = None
+        QTimer.singleShot(1200, lambda: shortcut.ensure(self.cfg))
+        if self.cfg.tour_v < 1:
+            QTimer.singleShot(900, self.show_tour)
         self.access.opened.connect(self.go)
         QTimer.singleShot(1500, lambda: run_async(gate.refresh, lambda _r, _e: self.show_access()))
         QTimer.singleShot(2500, self.look_for_updates)
@@ -1308,8 +1142,8 @@ class MainWindow(QWidget):
         v.addWidget(self.dcs, 0, Qt.AlignHCenter)
         v.addWidget(self.updates)
         self.side = Sidebar(items, [status])
-        self.side.picked.connect(lambda key: self.go(key))
-        return self.side
+        self.side.setParent(self)
+        self.side.hide()                # бокового меню в этой версии нет; в нём остаются только строка DCS и загрузка
 
     def _home(self):
         home = Home(GROUPS, self.cfg)
@@ -1319,34 +1153,14 @@ class MainWindow(QWidget):
     def _top_bar(self):
         h = QHBoxLayout()
         h.setSpacing(10)
-        self.menu_btn = QPushButton("")
-        self.menu_btn.setObjectName("chip")
-        self.menu_btn.setFixedSize(40, 40)
-        self.menu_btn.setIconSize(QSize(18, 18))
-        self.menu_btn.setCursor(Qt.PointingHandCursor)
-        self.menu_btn.setToolTip("Скрыть или показать меню (Ctrl+B)")
-        self.menu_btn.setAccessibleName("Menu")
-        self.menu_btn.setShortcut("Ctrl+B")
-        self.menu_btn.setIcon(theme.icon("menu"))
-        self.menu_btn.clicked.connect(self.toggle_menu)
-        h.addWidget(self.menu_btn)
-        self.menu_btn.setVisible(self.cfg.menu_enabled)      # скрытая кнопка не ловит и Ctrl+B
-        self.tabs = {}
-        self.tab_bars = {}
-        short = {"trouble": "Проблемы", "ai": "Анализ", "monitor": "Монитор", "ic": "IC", "repair": "Ремонт", "chat": "Чат"}
-        for folder, (_, items) in FOLDERS.items():
-            buttons = []
-            for key, _glyph, name, _sub in (items[:1] if folder == "apmods" else items):
-                b = QPushButton(short.get(key, name) if folder == "doctor" else name)
-                if len(items) > 4:                     # много вкладок: уже отступы, иначе текст обрезается
-                    b.setStyleSheet("padding-left: 6px; padding-right: 6px;")
-                b.setCursor(Qt.PointingHandCursor)
-                b.clicked.connect(lambda _=False, k=key: self.go("apache" if k == "apache_back" else k))
-                self.tabs[key] = b
-                buttons.append(b)
-            self.tab_bars[folder] = seg_bar(buttons)
-            self.tab_bars[folder].setFixedHeight(40)
-            h.addWidget(self.tab_bars[folder])
+        self.back_btn = QPushButton("")
+        self.back_btn.setObjectName("chip")
+        self.back_btn.setFixedHeight(40)
+        self.back_btn.setCursor(Qt.PointingHandCursor)
+        self.back_btn.setShortcut("Alt+Left")
+        self.back_btn.clicked.connect(lambda: self.go(UP.get(self.current, "home")))
+        self.back_btn.hide()
+        h.addWidget(self.back_btn)
         h.addStretch()
         self.downloads = Downloads(self)
         h.addWidget(self.downloads)
@@ -1403,16 +1217,31 @@ class MainWindow(QWidget):
         self.raise_overlays()
 
     def apply_extras(self):
-        self.menu_btn.setVisible(self.cfg.menu_enabled)
-        self.side.setVisible(self.cfg.menu_enabled and not self.cfg.menu_hidden)
         self.winter.set_on(self.cfg.winter)
         self.widgets.set_weather(self.cfg.weather_widget)
         self.raise_overlays()
+
+    def show_tour(self):
+        """Подсказки идут по значкам главной, поэтому сначала открываем её."""
+        if self.tour:
+            return
+        self.go("home")
+
+        def done():
+            self.tour = None
+            self.cfg.tour_v = 1
+            self.cfg.save()
+
+        def start():
+            self.tour = Tour(self, done)
+        QTimer.singleShot(700, start)
 
     def raise_overlays(self):
         for widget in (self.title, self.badge, self.toast, self.access, self.visitor, self.winter, self.credit, self.version_tag, self.lights, self.island):
             widget.raise_()
         self.downloads.panel.raise_()
+        if self.tour:
+            self.tour.raise_()
 
     def show_ic(self, state):
         self.ic_state = state
@@ -1490,7 +1319,6 @@ class MainWindow(QWidget):
             b.setIcon(theme.icon(name))
             b.setChecked(theme.NAME == name)
         self.side.retheme()
-        self.menu_btn.setIcon(theme.icon("menu"))
         self.home.retheme()
         self.update()
         self.poll()
@@ -1590,7 +1418,7 @@ class MainWindow(QWidget):
     def show_access(self):
         self.show_status()
         self.pages["settings"].account.render()
-        if gate.level() == "basic" and not self.cfg.access_note_seen:
+        if gate.level() == "basic" and not self.cfg.access_note_seen and self.cfg.tour_v >= 1:
             self.cfg.access_note_seen = True
             self.cfg.save()
             self.access.announce()
@@ -1626,11 +1454,21 @@ class MainWindow(QWidget):
         if key == "dcs":                                 # ярлык запускает игру, страницы у него нет
             self.run_dcs(source)
             return
+        if key == "doit":                                # «Сделай за меня»: сначала вопрос VR или монитор
+            mode = ask_mode(self, self.cfg)
+            if not mode:
+                return
+            self.pages["advice"].mode = mode
+            key = "advice"
+        if key == "login":
+            self.pages["settings"].section, key = "account", "settings"
+        elif key == "settings" and self.current != "settings":
+            self.pages["settings"].section = ""
+        if key == "mods" and self.current not in UP:
+            self.pages["mods"].author = ""
         if key.startswith("clean"):
             self.pages["clean"].only = set(key.partition(":")[2].split(",")) - {""}
             key = "clean"
-        if key in FOLDERS and key != "mods":             # «mods» — сама сетка приложений
-            key = self.last.get(key, FOLDERS[key][1][0][0])
         animate = self.isVisible() and key != self.current
         origin = QRect(source.mapTo(self, source.rect().topLeft()), source.size()) if source is not None else None
         self.transition.stop()
@@ -1646,17 +1484,10 @@ class MainWindow(QWidget):
         self.tick_clock()
         page = self.home if key == "home" else self.pages[key]
         self.stack.setCurrentWidget(page)
-        folder = PARENT.get(key)
-        if folder:
-            self.last[folder] = key
-        for name, bar in self.tab_bars.items():
-            bar.setVisible(name == folder)
-        for name, b in self.tabs.items():
-            b.setChecked(name == key)
-        section = "mods" if folder == "apmods" else folder or key
-        self.side.select(section if section in self.side.buttons else "home")    # «Обновления» в боковом меню нет
-        if QApplication.focusWidget() in self.side.buttons.values():
-            QApplication.focusWidget().clearFocus()          # рамка на другом пункте выглядит как второй выбор
+        up = UP.get(key)
+        if up:
+            self.back_btn.setText(tr("‹ " + SECTION_NAMES[up]))
+        self.back_btn.setVisible(bool(up))
         if hasattr(page, "reload"):
             page.reload()
         if key == "home":
