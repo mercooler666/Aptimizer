@@ -12,7 +12,7 @@ from .core import gate
 from .ui_common import *  # noqa: F403
 from .updates import Toast
 
-HOW = ("Basic — открыт всем, без входа. Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP и будущие личные моды автора.",
+HOW = ("Basic — открыт всем, без входа. Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP, кинокамера и будущие личные моды автора.",
        "Чтобы получить Premium, зарегистрируйтесь в Настройках → Аккаунт и отправьте свой логин автору (Aldo_Apache).")
 CONTACTS = (("Discord", "https://discord.gg/aRBMcYChf9"), ("Telegram", "https://t.me/aldo_apache_7734"),
             ("TikTok", "https://www.tiktok.com/@aldo_apache_7734"), ("Instagram", "https://www.instagram.com/aldo_apache_7734/"))

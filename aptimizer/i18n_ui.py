@@ -5,7 +5,7 @@
 from .i18n import EN, UK, rule
 
 ROWS = (
-    ('Basic — открыт всем, без входа. Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP и будущие личные моды автора.', "Basic is open to everyone, no sign-in. Premium: iPhone Duo, Google Pixel 11 Pro and garlands. VIP: everything in Premium, phones with ESP and the author's future private mods.", 'Basic відкритий усім, без входу. Premium: iPhone Duo, Google Pixel 11 Pro і гірлянди. VIP: усе з Premium, телефони з ESP і майбутні особисті моди автора.'),
+    ('Basic — открыт всем, без входа. Premium — iPhone Duo, Google Pixel 11 Pro и гирлянды. VIP — всё из Premium, телефоны с ESP, кинокамера и будущие личные моды автора.', "Basic is open to everyone, no sign-in. Premium: iPhone Duo, Google Pixel 11 Pro and garlands. VIP: everything in Premium, phones with ESP, the cine camera and the author's future private mods.", 'Basic відкритий усім, без входу. Premium: iPhone Duo, Google Pixel 11 Pro і гірлянди. VIP: усе з Premium, телефони з ESP, кінокамера і майбутні особисті моди автора.'),
     ('Чтобы получить Premium, зарегистрируйтесь в Настройках → Аккаунт и отправьте свой логин автору (Aldo_Apache).', 'To get Premium, register in Settings → Account and send your login to the author (Aldo_Apache).', 'Щоб отримати Premium, зареєструйтеся в Налаштуваннях → Обліковий запис і надішліть свій логін автору (Aldo_Apache).'),
     ('Получить Premium', 'Get Premium', 'Отримати Premium'),
     ('Войти или зарегистрироваться', 'Sign in or register', 'Увійти або зареєструватися'),
