@@ -35,6 +35,7 @@ from .ui_boost import BoostPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
 from .core import cinecam
+from .core import veamusic
 from .core.config import backup_dir
 from . import ui_devlog
 from .ui_updates import UpdatesPage
@@ -948,6 +949,7 @@ GROUPS = (
     _one("optimize", "bolt", "Оптимизация", "Ускорить DCS и освободить место"),
     _one("service", "pulse", "Обслуживание", "Что случилось, проверки и ремонт"),
     _one("faq", "library", "FAQ по DCS", "Руководства по самолётам"),
+    _one("veamusic", "music", "VeaMusic", "Музыка из YouTube Music: плеер и мини-плеер"),
     ("Моды Aldo Apache", 3, (("apache", "apache", "Все моды Aldo Apache", "Моды Aldo Apache"),
                      ("phone_f15", "f15", "F-15C", "iPhone Duo — F-15C"), ("phone_mig29", "mig", "MiG-29A", "iPhone Duo — MiG-29A"),
                      ("phone_tf51", "f15", "TF-51D", "iPhone Duo — TF-51D Mustang"), ("pixel", "pixel", "Pixel 11 Pro", "Google Pixel — MiG-29A"),
@@ -1419,6 +1421,8 @@ class MainWindow(QWidget):
 
     def show_status(self):
         self.badge.show_level(gate.level(), tr(gate.TITLES[gate.level()]))
+        if hasattr(self, "home"):
+            self.home.refresh_access()                   # ярлыки, которые видны не всем уровням
 
     def show_access(self):
         self.show_status()
@@ -1451,6 +1455,39 @@ class MainWindow(QWidget):
             QToolTip.showText(at, text, self, QRect(), 8000)
         run_async(lambda: dcsrun.launch(cfg.user, cfg.game, cfg), done)
 
+    def open_veamusic(self):
+        """Плеер есть — запускаем, нет — предлагаем скачать. Только VIP и администратору."""
+        if not veamusic.allowed():                       # значок мог остаться с прошлого входа
+            PremiumDialog(self, lambda: self.go("login")).exec()
+            return
+        if getattr(self, "opening_player", False):
+            return
+        self.opening_player = True
+
+        def failed(error):
+            self.opening_player = False
+            warn(self, tr("Не удалось запустить VeaMusic:\n{e}").format(e=tr(str(error))))
+
+        def start(exe, error):
+            if error:
+                failed(error)
+                return
+            try:
+                veamusic.launch(exe)
+            except OSError as e:
+                failed(e)
+                return
+            self.opening_player = False
+
+        def found(exe, error):
+            if error or exe:
+                start(exe, error)
+            elif ask(self, tr("VeaMusic не установлен на этом ПК. Скачать и запустить?")):
+                run_async(veamusic.download, start)
+            else:
+                self.opening_player = False
+        run_async(veamusic.find, found)
+
     def locked_camera(self):
         """Камера без доступа: поставленную раньше можно убрать, иначе — как получить VIP."""
         user = self.cfg.user
@@ -1469,6 +1506,9 @@ class MainWindow(QWidget):
             return
         if key == "dcs":                                 # ярлык запускает игру, страницы у него нет
             self.run_dcs(source)
+            return
+        if key == "veamusic":                            # тоже ярлык: плеер — отдельная программа
+            self.open_veamusic()
             return
         if key == "doit":                                # «Сделай за меня»: сначала вопрос VR или монитор
             mode = ask_mode(self, self.cfg)

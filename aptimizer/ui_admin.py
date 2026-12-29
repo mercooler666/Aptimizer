@@ -13,7 +13,7 @@ from .ui_common import *  # noqa: F403
 
 NAMES = {"liveries": "Ливреи Thunderbirds", "anarchist": "Ливрея Anarchist 7734", "cocacola": "Ливрея Coca-Cola C-130J",
          "iphone": "iPhone Duo", "pixel": "Google Pixel 11 Pro", "an225": "AN-225 Mriya", "rah66": "RAH-66 Comanche",
-         "garlands": "Гирлянды VIP", "lights": "Гирлянды"}
+         "garlands": "Гирлянды VIP", "lights": "Гирлянды", "veamusic": "Плеер VeaMusic"}
 LEVELS = ("basic", "premium", "vip")
 CHOICES = ((None, "По уровню"), (True, "Разрешить"), (False, "Запретить"))
 

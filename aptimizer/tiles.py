@@ -154,6 +154,12 @@ def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
         box(8.6, 5, 6.8, 2.4, 1.2)
         dot(10, 6.2, 0.7, hole)
         box(9.5, 18.4, 5, 0.9, .4)
+    elif key == "music":            # две ноты под общей чертой
+        dot(7, 17.5, 3.2)
+        dot(17, 15.5, 3.2)
+        line(9.2, 17.5, 9.2, 7, 2.2)
+        line(19.2, 15.5, 19.2, 5, 2.2)
+        poly(8.1, 5.6, 20.3, 3.2, 20.3, 6.8, 8.1, 9.2)
     elif key == "bulb":
         dot(12, 10, 6.6)
         box(9, 16, 6, 2.2, .8)
@@ -289,7 +295,7 @@ GLYPH_TINT = {"login": "blue", "trash": "red", "download": "blue", "gear": "gray
               "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
               "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
               "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",
-              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "tiktok": "black", "github": "black", "instagram": "insta", "youtube": "red", "smoke": "teal", "sound": "pink"}
+              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "tiktok": "black", "github": "black", "instagram": "insta", "youtube": "red", "smoke": "teal", "sound": "pink", "music": "red"}
 _ORDER = ("blue", "green", "orange", "purple", "teal", "indigo", "pink", "red")
 
 
@@ -368,6 +374,23 @@ def icon_pixmap(glyph: str, size: int, hot: bool, ratio: float, dark: bool | Non
             p.fillRect(r, _white(30))
         p.restore()
         p.strokePath(shape, QPen(_white(36 if dark else 60), 1))
+        p.end()
+        _cache[key] = pm
+        return pm
+    if glyph == "music":                               # в духе значков музыки в iOS: одна цветная плитка в обеих темах
+        body = QLinearGradient(0, r.top(), 0, r.bottom())
+        body.setColorAt(0, QColor("#fb5c74"))
+        body.setColorAt(1, QColor("#fa233b"))
+        p.fillPath(shape, body)
+        if hot:
+            p.fillPath(shape, _white(30))
+        p.strokePath(shape, QPen(_white(36 if dark else 60), 1))
+        k = size * 0.66 / 24
+        p.translate(r.center().x() - 12 * k, r.center().y() - 12 * k)
+        p.scale(k, k)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255))
+        _glyph(p, glyph, QColor("#fa3a52"))
         p.end()
         _cache[key] = pm
         return pm

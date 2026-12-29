@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout
                                QMenu, QVBoxLayout, QWidget)
 
 from . import theme, tiles
+from .core import veamusic
 from .i18n import tr
 
 
@@ -24,6 +25,11 @@ def default_layout(groups, hidden=()) -> list:
     items = [{"name": title, "apps": [k for k, *_ in apps]} if len(apps) > 1 else apps[0][0]
              for title, _cols, apps in groups]
     return without(items, set(hidden))
+
+
+def locked() -> set:
+    """Ярлыки, которых на этом уровне доступа нет вовсе."""
+    return set() if veamusic.allowed() else {"veamusic"}
 
 
 def without(items: list, keys: set) -> list:
@@ -126,7 +132,8 @@ def arrange(items: list, saved: dict, columns: int, rows: int, block: int) -> li
             continue
         out[i] = nearest(want, taken, columns, rows)
         taken.add(out[i])
-    width = max(1, min(block, columns))
+    # как можно меньше рядов, поровну: значки держатся в нижней части экрана
+    width = max(1, math.ceil(len(loose) / max(1, math.ceil(len(loose) / columns))))
     lines = [loose[n:n + width] for n in range(0, len(loose), width)]
     for n, line in enumerate(lines):
         left = (columns - len(line)) // 2

@@ -338,8 +338,10 @@ class Home(QWidget):
         self.panel.setMinimumWidth(5 * (SIZES[0] + 30))
         self.cfg, self.groups, self.columns, self.size_px = cfg, groups, 6, SIZES[0]
         self.apps = {key: (glyph, name, hint) for _title, _cols, items in groups for key, glyph, name, hint in items}
-        self.items = homegrid.load(groups, cfg.home_order, cfg.home_hidden)
-        saved = cfg.home_order.get("cells")
+        self.locked = homegrid.locked()
+        self.items = homegrid.load(groups, cfg.home_order, [*cfg.home_hidden, *self.locked])
+        # один раз: значки опускаются вниз экрана; папки и порядок остаются, дальше места выбирает пользователь
+        saved = cfg.home_order.get("cells") if cfg.home_order.get("low") else None
         self.cells = dict(saved) if isinstance(saved, dict) else {}     # места, выбранные пользователем
         self.spots: list = []                                             # где что стоит сейчас
         self.placed = self.blocked = None                                 # ставит слой виджетов
@@ -570,19 +572,33 @@ class Home(QWidget):
                     return title
         return "Папка"
 
+    def refresh_access(self):
+        """Вход, выход или «смотреть как»: ярлык появляется или пропадает. Раскладка на диске не трогается."""
+        locked = homegrid.locked()
+        if locked == self.locked:
+            return
+        self.locked = locked
+        self.close_folder()
+        self.items = homegrid.load(self.groups, self.cfg.home_order, [*self.cfg.home_hidden, *locked])
+        self.build()
+        self.fit()
+        if self.dock:
+            self.dock.set_locked(locked)
+
     def reset_order(self):
         self.close_folder()
         self.cells = {}
-        self.commit(homegrid.default_layout(self.groups, self.cfg.home_hidden))
+        self.commit(homegrid.default_layout(self.groups, [*self.cfg.home_hidden, *self.locked]))
 
     def restore(self):
         """Заводские ярлыки: всё убранное возвращается, папки и Dock — как после установки."""
         self.close_folder()
         self.cfg.home_hidden = []
-        self.cfg.dock = type(self.cfg)().dock
+        self.cfg.dock, self.cfg.dock_music = type(self.cfg)().dock, False
         self.cells = {}
-        self.commit(homegrid.default_layout(self.groups))
+        self.commit(homegrid.default_layout(self.groups, self.locked))
         if self.dock:
+            self.dock.offer()
             self.dock.update()
 
     # ---- крестик
@@ -656,7 +672,7 @@ class Home(QWidget):
         self.items = homegrid.tidy(items)
         used = {homegrid.ident(i) for i in self.items}
         self.cells = {k: v for k, v in self.cells.items() if k in used}
-        self.cfg.home_order = {"items": self.items, "cells": self.cells}
+        self.cfg.home_order = {"items": self.items, "cells": self.cells, "low": 1}
         self.cfg.save()
         if not keep_folder:
             before = self.size_px

@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QKeySequence, QLinearGradient, QPainter, QPen,
 from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 
 from . import theme, tiles
+from . import homegrid
 from .i18n import tr
 
 ICON, BIG, GAP, HEIGHT = 44, 62, 12, 76
@@ -22,7 +23,9 @@ class Dock(QWidget):
         """apps: ключ -> (значок, название)."""
         super().__init__()
         self.cfg, self.apps = cfg, apps
+        self.locked = homegrid.locked()     # не спрашивать на каждой отрисовке: это чтение файлов
         self.current, self.mouse, self.badge = "home", None, 0
+        self.offer()
         self.setMouseTracking(True)
         self.setFixedHeight(HEIGHT)
         self.setCursor(Qt.PointingHandCursor)
@@ -30,13 +33,30 @@ class Dock(QWidget):
         for i in range(9):                                       # Ctrl+1…9 — с клавиатуры
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda n=i: self.launch(n))
 
+    def offer(self) -> None:
+        """Плеер по умолчанию стоит в Dock у всех, кому он доступен."""
+        if self.cfg.dock_music or "veamusic" not in self.apps or "veamusic" in self.locked:
+            return
+        keys = list(self.cfg.dock)
+        if "veamusic" not in keys:
+            if len([k for k in keys if k in self.apps]) >= LIMIT:
+                return
+            keys.insert(keys.index("settings") if "settings" in keys else len(keys), "veamusic")
+        self.cfg.dock, self.cfg.dock_music = keys, True
+        self.cfg.save()
+
+    def set_locked(self, locked: set) -> None:
+        self.locked = locked
+        self.offer()
+        self.update()
+
     def set_badge(self, count: int) -> None:
         """Красный кружок с числом обновлений."""
         self.badge = count
         self.update()
 
     def keys(self) -> list[str]:
-        return [k for k in dict.fromkeys(self.cfg.dock) if k in self.apps][:LIMIT]
+        return [k for k in dict.fromkeys(self.cfg.dock) if k in self.apps and k not in self.locked][:LIMIT]
 
     def pinned(self, key: str) -> bool:
         return key in self.keys()

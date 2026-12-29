@@ -175,6 +175,10 @@ def _draw(p: QPainter, key: str) -> None:
         line(16, 11, 21.5, 8, 21.5, 17, 16, 14)
         circle(7, 4.5, 2)
         circle(12.5, 4.5, 2)
+    elif key == "music":        # ноты
+        circle(6.5, 17.5, 3)
+        circle(17.5, 15.5, 3)
+        line(9.5, 17.5, 9.5, 6, 20.5, 3.5, 20.5, 15.5)
     elif key == "bulb":         # лампочка
         circle(12, 9.5, 6)
         line(9.5, 18, 14.5, 18)
