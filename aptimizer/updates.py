@@ -89,7 +89,7 @@ def check(cfg: Config, failed: list | None = None) -> list[tuple[str, str, str, 
                 found.append(("tbirds", "Thunderbirds 2027", old, new, "tbirds"))
 
     def camera():
-        if cinecam.installed(user):
+        if cinecam.allowed() and cinecam.installed(user):
             old, new = cinecam.version(user), cinecam.bundled_version()
             if old and new and updater.vkey(new) > updater.vkey(old):
                 found.append(("cinecam", "Кинокамера", old, new, "cinecam"))

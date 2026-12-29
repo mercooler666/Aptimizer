@@ -306,13 +306,20 @@ class CineCamPage(QWidget):
         # слева список пролётов
         left = QVBoxLayout()
         left.addWidget(label("Кинокамера", "title"))
+        self.rows: list[int] = []                  # строка списка -> номер пролёта в общем списке
+        self.cat = QComboBox()
+        self.cat.addItem(tr("Классика"), "")
+        self.cat.addItem(tr("Майкл Бэй"), "bay")
+        self.cat.addItem(tr("Мои"), "mine")
+        self.cat.activated.connect(self.pick_category)
+        left.addWidget(self.cat)
         self.list = QListWidget()
         self.list.setFixedWidth(170)
         self.list.setWordWrap(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.currentRowChanged.connect(self.select)
         left.addWidget(self.list, 1)
-        for text, fn in (("Копия", self.duplicate), ("Удалить пролёт", self.delete_shot), ("Вернуть пресеты", self.reset)):
+        for text, fn in (("Новый пролёт", self.add_shot), ("Копия", self.duplicate), ("Удалить пролёт", self.delete_shot), ("Вернуть пресеты", self.reset)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             left.addWidget(b)
@@ -350,12 +357,13 @@ class CineCamPage(QWidget):
         self.plane_size = _spin(0.2, 5, 0.1, " ×", 2)
         self.sync = _spin(-1, 3, 0.25, "", 2)
         self.smooth = _spin(0, 100, 10, " %", 0)
+        self.shake = _spin(0, 100, 2, " cm", 0)
         self.loop = QCheckBox("По кругу")
         right.addWidget(self.name)
         right.addWidget(self.frame)
         right.addWidget(self.aim)
         for row, (text, w) in enumerate((("Длительность", self.duration), ("Крен в начале", self.roll_a), ("Крен в конце", self.roll_b),
-                                          ("Сглаживание", self.smooth), ("Размер самолёта", self.plane_size),
+                                          ("Сглаживание", self.smooth), ("Тряска", self.shake), ("Размер самолёта", self.plane_size),
                                           ("Синхронизация", self.sync))):
             grid.addWidget(label(text, "muted"), row, 0)
             grid.addWidget(w, row, 1)
@@ -381,7 +389,7 @@ class CineCamPage(QWidget):
             box.addWidget(spin, row, 1)
             self.center_at.append(spin)
         right.addWidget(self.orbit)
-        for w in (self.duration, self.roll_a, self.roll_b, self.smooth, self.plane_size, self.sync):
+        for w in (self.duration, self.roll_a, self.roll_b, self.smooth, self.shake, self.plane_size, self.sync):
             w.valueChanged.connect(self.apply_fields)
         for w in (self.frame, self.aim):
             w.currentIndexChanged.connect(self.apply_fields)
@@ -440,6 +448,8 @@ class CineCamPage(QWidget):
         self.poll.setInterval(500)
         self.poll.timeout.connect(self.check)
         self.refill(0)
+        if cfg.user and cinecam.allowed() and cinecam.installed(cfg.user):
+            self.store()                           # новые пресеты должны дойти до клавиш в DCS
 
     # ---- горячие клавиши
     def show_keys(self):
@@ -487,15 +497,29 @@ class CineCamPage(QWidget):
                 info(self, "Сохранено. Новые клавиши заработают со следующей миссии.")
 
     # ---- список
-    def refill(self, row):
+    def refill(self, index):
+        """Показывает категорию пролёта index и выбирает его."""
+        index = min(max(index, 0), len(self.doc["shots"]) - 1)
+        cat = self.doc["shots"][index]["cat"]
+        self.cat.setCurrentIndex(max(0, self.cat.findData(cat)))
+        self.rows = [i for i, s in enumerate(self.doc["shots"]) if s["cat"] == cat]
         self.list.blockSignals(True)
         self.list.clear()
-        for shot in self.doc["shots"]:
-            self.list.addItem(tr(shot["name"]))
+        for i in self.rows:
+            self.list.addItem(tr(self.doc["shots"][i]["name"]))
         self.list.blockSignals(False)
-        row = min(max(row, 0), len(self.doc["shots"]) - 1)
+        row = self.rows.index(index)
         self.list.setCurrentRow(row)
         self.select(row)
+
+    def pick_category(self, _=0):
+        cat = self.cat.currentData()
+        found = next((i for i, s in enumerate(self.doc["shots"]) if s["cat"] == cat), None)
+        if found is None:
+            self.cat.setCurrentIndex(max(0, self.cat.findData(self.shot["cat"])))
+            info(self, "Здесь пока пусто: нажмите «Новый пролёт» или «Копия».")
+        else:
+            self.refill(found)
 
     @property
     def shot(self):
@@ -505,7 +529,7 @@ class CineCamPage(QWidget):
         if row < 0:
             return
         self.stop_preview()
-        self.index, self.loading = row, True
+        self.index, self.loading = self.rows[row], True
         s = self.shot
         self.name.setText(tr(s["name"]))
         self.frame.setCurrentIndex(cinecam.FRAMES.index(s["frame"]))
@@ -514,6 +538,7 @@ class CineCamPage(QWidget):
         self.roll_a.setValue(s["roll"][0])
         self.roll_b.setValue(s["roll"][1])
         self.smooth.setValue(s.get("smooth", 0.0) * 100)
+        self.shake.setValue(s.get("shake", 0.0) * 100)
         self.plane_size.setValue(self.doc["scale"])
         self.sync.setValue(self.doc["sync"])
         self.loop.setChecked(s["loop"])
@@ -529,13 +554,14 @@ class CineCamPage(QWidget):
         name = self.name.text().strip()
         if name and name != tr(s["name"]):
             s["name"] = name
-            self.list.item(self.index).setText(name)
+            self.list.item(self.rows.index(self.index)).setText(name)
         s["frame"] = cinecam.FRAMES[self.frame.currentIndex()]
         s["aim"] = cinecam.AIMS[self.aim.currentIndex()]
         s["duration"] = self.duration.value()
         s["roll"] = [self.roll_a.value(), self.roll_b.value()]
         s["loop"] = self.loop.isChecked()
         s["smooth"] = self.smooth.value() / 100
+        s["shake"] = self.shake.value() / 100
         self.doc["scale"], self.doc["sync"] = self.plane_size.value(), self.sync.value()
         self.edited()
 
@@ -584,22 +610,35 @@ class CineCamPage(QWidget):
         except OSError as e:
             self.status.setText(str(e))
 
+    def add_shot(self):
+        mine = sum(s["cat"] == "mine" for s in self.doc["shots"])
+        self.insert(cinecam.new_shot(f'{tr("Мой пролёт")} {mine + 1}'))
+
     def duplicate(self):
         new = copy.deepcopy(self.shot)
-        new["name"] = tr(new["name"]) + " 2"
-        self.doc["shots"].insert(self.index + 1, new)
-        self.refill(self.index + 1)
+        new["name"], new["cat"] = tr(new["name"]) + " 2", "mine"
+        self.insert(new)
+
+    def insert(self, shot):
+        """Свои пролёты живут в «Мои», в конце общего списка."""
+        self.doc["shots"].append(shot)
+        self.refill(len(self.doc["shots"]) - 1)
         self.store()
 
     def delete_shot(self):
-        if len(self.doc["shots"]) > 1 and ask(self, "Удалить этот пролёт?"):
-            del self.doc["shots"][self.index]
-            self.refill(self.index)
-            self.store()
+        if len(self.doc["shots"]) < 2 or not ask(self, "Удалить этот пролёт?"):
+            return
+        row = self.rows.index(self.index)
+        del self.doc["shots"][self.index]
+        left = [i for i, s in enumerate(self.doc["shots"]) if s["cat"] == self.cat.currentData()]
+        self.refill(left[min(row, len(left) - 1)] if left else 0)      # категория опустела: к первому пролёту
+        self.store()
 
     def reset(self):
-        if ask(self, "Вернуть стандартные пресеты? Ваши изменения и копии пропадут."):
+        if ask(self, "Вернуть стандартные пресеты? Изменения в них пропадут, пролёты в «Мои» останутся."):
+            mine = [s for s in self.doc["shots"] if s["cat"] == "mine"]
             self.doc = cinecam.defaults()
+            self.doc["shots"] += mine
             self.refill(0)
             self.store()
 

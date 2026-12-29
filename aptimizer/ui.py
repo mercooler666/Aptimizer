@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QInputDialog
 from PySide6.QtWidgets import QToolTip
 from PySide6.QtWidgets import QCheckBox as _QCheckBox
 
-from .account import AccessNote, AccountBox, LoginPage
+from .account import AccessNote, AccountBox, LoginPage, PremiumDialog
 from .core import gate, lights
 from .core import perf
 from . import i18n, logo, theme
@@ -34,6 +34,8 @@ from .ui_dlss import DlssPage
 from .ui_boost import BoostPage
 from .ui_tools import ChatPage, RepairPage, ReShadePage
 from .ui_cinecam import CineCamPage
+from .core import cinecam
+from .core.config import backup_dir
 from . import ui_devlog
 from .ui_updates import UpdatesPage
 from . import widgets
@@ -1449,6 +1451,17 @@ class MainWindow(QWidget):
             QToolTip.showText(at, text, self, QRect(), 8000)
         run_async(lambda: dcsrun.launch(cfg.user, cfg.game, cfg), done)
 
+    def locked_camera(self):
+        """Камера без доступа: поставленную раньше можно убрать, иначе — как получить VIP."""
+        user = self.cfg.user
+        if user and cinecam.installed(user) and ask(self, tr("Камера доступна только VIP и администратору.") + "\n\n" + tr("Удалить мод с компьютера?")):
+            try:
+                cinecam.remove(user, backup_dir("settings") / "mymods")
+            except (cinecam.mymods.ModsError, OSError) as e:
+                warn(self, str(e))
+            return
+        PremiumDialog(self, lambda: self.go("login")).exec()
+
     def go(self, key, source=None):
         """Открывает раздел; source — виджет на главной, из которого он «вырастает»."""
         if key in LINKS:                                 # ярлык ведёт в браузер, страницы у него нет
@@ -1463,6 +1476,9 @@ class MainWindow(QWidget):
                 return
             self.pages["advice"].mode = mode
             key = "advice"
+        if key == "cinecam" and not cinecam.allowed():
+            self.locked_camera()
+            return
         if key == "login":
             self.pages["settings"].section, key = "account", "settings"
         elif key == "settings" and self.current != "settings":

@@ -12,8 +12,16 @@ import re
 import time
 from pathlib import Path
 
-from . import mymods
+from . import gate, mymods
 from .config import data_dir
+
+NEED = "vip"                # камера доступна только VIP и администратору
+LOCKED = "Камера доступна только VIP и администратору."
+
+
+def allowed() -> bool:
+    return gate.allows(NEED)
+
 
 ASSET = Path(__file__).resolve().parents[1] / "assets" / "cinecam"
 SCRIPT = "Scripts/AptimizerCineCam/CineCam.lua"
@@ -27,11 +35,13 @@ AIMS = ("aircraft", "path")
 
 
 def _shot(name, points, duration=10.0, frame="level", aim="aircraft", look=(0, 0, 0), look_end=None,
-          speed=((0, 1), (1, 1)), roll=(0, 0), loop=False, smooth=0.0):
+          speed=((0, 1), (1, 1)), roll=(0, 0), loop=False, smooth=0.0,
+          shake=0.0, cat=""):
     return {"name": name, "frame": frame, "aim": aim, "duration": float(duration), "loop": loop,
             "points": [list(map(float, p)) for p in points], "look": list(map(float, look)),
             "look_end": list(map(float, look if look_end is None else look_end)),
-            "speed": [list(map(float, p)) for p in speed], "roll": list(map(float, roll)), "smooth": float(smooth)}
+            "speed": [list(map(float, p)) for p in speed], "roll": list(map(float, roll)), "smooth": float(smooth),
+            "shake": float(shake), "cat": cat}
 
 
 _EASE = ((0, 0.1), (0.3, 1), (0.7, 1), (1, 0.1))
@@ -60,6 +70,37 @@ PRESETS = (
 )
 
 
+# ---- «Майкл Бэй»: низкая точка, облёт вокруг героя, рывок — замедление — рывок, завал горизонта, тряска
+_RAMP = ((0, 2.0), (0.3, 1.7), (0.42, 0.12), (0.66, 0.12), (0.78, 1.8), (1, 2.0))
+_bay = lambda *a, **k: _shot(*a, cat="bay", **k)          # noqa: E731
+BAY = (
+    _bay("Бэй 360: круг снизу вокруг героя", [(18, -4, 0), (13, -3.6, 13), (0, -3, 18), (-13, -2.4, 13), (-18, -2, 0),
+                                              (-13, -2.4, -13), (0, -3, -18), (13, -3.6, -13), (18, -4, 0)],
+         14, look=(0, 0.8, 0), loop=True, roll=(-9, -9), shake=0.05),
+    _bay("Трансформация: от брюха к кабине", [(-6, -5.5, 6), (2, -4.5, 7), (10, -2, 8), (13, 1.5, 7), (11, 4.5, 4)],
+         9, frame="body", look=(-2, -1, 0), look_end=(5, 1.2, 0), roll=(-18, 4), shake=0.04,
+         speed=((0, 0.15), (0.45, 0.35), (0.7, 1.9), (1, 0.2))),
+    _bay("Слоу-мо впритык вдоль борта", [(45, -1, 12), (18, 0, 7), (5, 0.6, 5.5), (-6, 0.2, 6), (-22, -1, 9), (-48, -2, 15)],
+         10, frame="body", look=(4, 0.6, 0), look_end=(-5, 0.4, 0), speed=_RAMP, roll=(12, -12), shake=0.08),
+    _bay("Удар в лицо: наезд на кабину", [(120, -6, 8), (60, -2, 3), (24, 0.5, 1.5), (12, 1.6, 1.2), (10.5, 1.8, 2.5)],
+         6, frame="body", look=(5, 1, 0), speed=((0, 1.6), (0.5, 2.0), (0.68, 0.15), (1, 0.08)), roll=(-25, 6), shake=0.12),
+    _bay("Голландский угол у кабины", [(12, -1.5, -7), (10, 0, -3), (11, 0.8, 2), (8, 0.2, 7)],
+         9, frame="body", look=(4.5, 0.9, 0), speed=_EASE, roll=(28, -16), shake=0.03),
+    _bay("Штопор сверху (десант автоботов)", [(30, 40, 0), (12, 26, 16), (-10, 16, 4), (-4, 8, -12), (10, 3, -6), (16, -2, 6)],
+         10, look=(0, 0, 0), speed=((0, 0.4), (0.3, 2.0), (0.6, 1.8), (1, 0.2)), roll=(-60, 15), shake=0.15),
+    _bay("Уход героя: отъезд из-под сопел", [(-11, -1.2, 2), (-20, -3, 4), (-38, -5.5, 7), (-70, -8, 10)],
+         10, frame="body", look=(-7, 0, 0), look_end=(2, 1, 0), speed=((0, 0.12), (0.55, 0.3), (1, 2.0)),
+         roll=(8, -6), shake=0.06),
+    _bay("Пролёт над головой (камера стоит)", [(6, -9, 9), (4, -9.3, 9), (2, -9, 9)], 7, frame="world",
+         roll=(-14, 14), shake=0.18),
+)
+
+
+def new_shot(name: str) -> dict:
+    """Заготовка своего пролёта: дуга сбоку, дальше точки двигает пользователь."""
+    return _shot(name, [(28, 4, 14), (10, 3, 18), (-10, 3, 18), (-28, 5, 14)], 10, speed=_EASE, cat="mine")
+
+
 # точки на самолёте, вокруг которых можно кружить: (вперёд, вверх, вправо)
 CENTERS = (
     ("Центр самолёта", (0, 0, 0)), ("Кабина", (5, 1, 0)), ("Нос", (9.5, 0, 0)), ("Сопла", (-9, 0, 0)),
@@ -76,7 +117,7 @@ def move_center(shot: dict, center) -> None:
 
 
 def defaults() -> dict:
-    return {"version": 1, "scale": 1.0, "sync": 1.0, "shots": copy.deepcopy(list(PRESETS))}
+    return {"version": 1, "scale": 1.0, "sync": 1.0, "bay": 1, "shots": copy.deepcopy(list(PRESETS + BAY))}
 
 
 def store_path() -> Path:
@@ -100,7 +141,9 @@ def _clean(shot: dict) -> dict:
             "duration": min(max(float(shot.get("duration", 10)), 1.0), 120.0), "loop": bool(shot.get("loop")),
             "points": points, "look": vec(shot.get("look", (0, 0, 0))), "look_end": vec(shot.get("look_end", (0, 0, 0))),
             "speed": speed, "roll": [float(x) for x in shot.get("roll", (0, 0))][:2],
-            "smooth": min(max(float(shot.get("smooth", 0)), 0.0), 1.0)}
+            "smooth": min(max(float(shot.get("smooth", 0)), 0.0), 1.0),
+            "shake": min(max(float(shot.get("shake", 0)), 0.0), 1.0),
+            "cat": shot.get("cat") if shot.get("cat") in ("bay", "mine") else ""}
 
 
 def load() -> dict:
@@ -109,6 +152,9 @@ def load() -> dict:
         doc = {"version": 1, "scale": min(max(float(raw.get("scale", 1)), 0.2), 5.0),
                "sync": min(max(float(raw.get("sync", 1)), -1.0), 3.0), "shots": [_clean(s) for s in raw["shots"]]}
         if doc["shots"]:
+            if not raw.get("bay"):                        # сохранённое раньше: новые пресеты добавить один раз
+                doc["shots"] += copy.deepcopy(list(BAY))
+            doc["bay"] = 1
             return doc
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -245,6 +291,12 @@ def compile_shot(shot: dict, scale: float = 1.0) -> list:
         else:
             look = [c * scale for c in _lerp(shot["look"], shot["look_end"], s)]
         roll = shot["roll"][0] + (shot["roll"][1] - shot["roll"][0]) * s
+        shake = shot.get("shake", 0.0) * scale
+        if shake:                                     # «ручная камера»: цель дрожит сильнее, чем сама камера
+            t = i / RATE
+            jolt = [math.sin(t * a + b) * 0.6 + math.sin(t * a * 2.3 + b * 3) * 0.4 for a, b in ((23, 0), (29, 2), (19, 4))]
+            p = [c + j * shake / scale for c, j in zip(p, jolt)]
+            look = [c + j * shake * 2.5 for c, j in zip(look, jolt)]
         out.append([c * scale for c in p] + look + [roll])
     return out
 
@@ -373,6 +425,8 @@ def version(user: Path) -> str:
 
 
 def install(user: Path, doc: dict, backups: Path) -> None:
+    if not allowed():
+        raise mymods.ModsError(LOCKED)
     mymods._guard()
     backup = mymods._Backup(user, backups)
     for rel, name in FILES.items():

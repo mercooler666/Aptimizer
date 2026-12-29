@@ -310,6 +310,8 @@ class ApachePage(QWidget):
             if repo and not gate.allows("vip", repo):
                 continue
             have = installed(self.cfg, key)
+            if key == "cinecam" and not have and not cinecam.allowed():    # поставленную раньше надо уметь удалить
+                continue
             ver = version(self.cfg, key) if have else ""
             state = (tr("Установлен: v{v}").format(v=ver) if ver else tr("Установлен")) if have else tr("Не установлен")
             card = ModCard(key, glyph, tr(name), state, have)

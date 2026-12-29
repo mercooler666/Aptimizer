@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import an225, bulk, cleaner, gate, installed, lights
+from . import cinecam
 from .config import Config
 from .modmanager import ModError, ModManager
 
@@ -110,6 +111,8 @@ def _mine(cfg: Config) -> list[Entry]:
         if repo and not gate.allows("vip", repo):
             continue
         have = have_it(cfg, key)
+        if key == "cinecam" and not have and not cinecam.allowed():
+            continue
         out.append(Entry("mine:" + key, "mine", key, name, ME, MINE_CATEGORY.get(key, ADDONS), have,
                          version(cfg, key) if have else ""))
     return out
