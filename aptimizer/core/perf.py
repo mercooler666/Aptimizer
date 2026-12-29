@@ -12,6 +12,7 @@ import json
 import os
 import time
 import uuid
+import winreg
 from ctypes import wintypes
 
 import psutil
@@ -21,11 +22,25 @@ from .config import data_dir
 SUB_PROCESSOR = "54533251-82be-4824-96c1-47b60b740d00"
 MIN_CORES = ("0cc5b647-c1df-4637-891a-dec35c318583",     # минимум активных ядер
              "0cc5b647-c1df-4637-891a-dec35c318584")     # он же для ядер второго класса (гибридные Intel)
-GPU_HIGH, GPU_ABOVE = 4, 3                               # D3DKMT_SCHEDULINGPRIORITYCLASS
+GPU_HIGH, GPU_ABOVE, GPU_NORMAL = 4, 3, 2                               # D3DKMT_SCHEDULINGPRIORITYCLASS
 GRACE = 90.0             # после нашего запуска DCS.exe появляется не сразу: настройку пока не возвращать
 
 failed = False           # Windows не дала изменить план электропитания
 _launched = 0.0
+_raised: set[int] = set()   # процессы, которым мы подняли приоритет у видеокарты
+
+
+def cpu_name() -> str:
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            return str(winreg.QueryValueEx(k, "ProcessorNameString")[0])
+    except OSError:
+        return ""
+
+
+def parking_needed() -> bool:
+    """AMD X3D с двумя блоками ядер (7950X3D и подобные): парковка сама держит игру на ядрах с большим кешем."""
+    return "X3D" in cpu_name() and (psutil.cpu_count(logical=False) or 0) > 8
 
 
 class _Guid(ctypes.Structure):
@@ -119,7 +134,7 @@ def restore() -> bool:
 def launching(cfg) -> None:
     """Перед запуском DCS: игра считает ядра в первую же секунду."""
     global _launched, failed
-    if cfg.unpark:
+    if cfg.unpark and not parking_needed():
         _launched = time.time()
         failed = not unpark()
 
@@ -141,6 +156,20 @@ def gpu_priority(pid: int, level: int | None = None) -> int | None:
         k32.CloseHandle(handle)
 
 
+def raise_gpu(pid: int, on: bool) -> None:
+    """Поднимает приоритет у видеокарты; при снятой галочке возвращает обычный тем, кому поднимали."""
+    if not on:
+        if pid in _raised:
+            gpu_priority(pid, GPU_NORMAL)
+            _raised.discard(pid)
+        return
+    now = gpu_priority(pid)
+    if now is not None and now < GPU_HIGH:
+        if gpu_priority(pid, GPU_HIGH) != GPU_HIGH:
+            gpu_priority(pid, GPU_ABOVE)               # «высокий» без прав администратора могут не дать
+        _raised.add(pid)
+
+
 def tick(cfg, dcs_running: bool) -> None:
     """Вызывается каждые несколько секунд, как boost.tick."""
     global failed
@@ -148,11 +177,7 @@ def tick(cfg, dcs_running: bool) -> None:
         if time.time() - _launched > GRACE:
             restore()
         return
-    failed = not (unpark() if cfg.unpark else restore())
-    if not cfg.gpu_priority:
-        return
+    failed = not (unpark() if cfg.unpark and not parking_needed() else restore())
     for p in psutil.process_iter(["name"]):
         if (p.info.get("name") or "").lower() == "dcs.exe":
-            now = gpu_priority(p.pid)
-            if now is not None and now < GPU_HIGH and gpu_priority(p.pid, GPU_HIGH) != GPU_HIGH:
-                gpu_priority(p.pid, GPU_ABOVE)           # «высокий» без прав администратора могут не дать
+            raise_gpu(p.pid, cfg.gpu_priority)

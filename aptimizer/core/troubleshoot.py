@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import cleaner, optionslua, system, vrsoft
+from . import perf
 from .config import Config
 
 FPS, GAME, VR = "fps", "game", "vr"
@@ -75,7 +76,7 @@ def from_log(text: str, running: bool, power_ok: bool | None = None) -> list[Fin
     if m:
         add("info", (VR,), "OpenXR-рантайм в прошлом запуске", "{0} {1}", args=m.groups())
 
-    if "CPU HAS PARKED LOGICAL CORES" in text:
+    if "CPU HAS PARKED LOGICAL CORES" in text and not perf.parking_needed():
         add("warn", (FPS, VR), "Windows паркует ядра процессора", "CPU HAS PARKED LOGICAL CORES",
             "План питания уже подходящий, поэтому дело в скрытом параметре плана. Включите «Не давать Windows усыплять ядра во время игры» в разделе «Оптимизация → Процессор»." if power_ok else
             "DCS сама предупреждает, что это даёт фризы. Включите план «Высокая производительность».")

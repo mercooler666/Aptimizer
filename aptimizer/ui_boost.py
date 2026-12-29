@@ -224,6 +224,8 @@ class BoostPage(QWidget):
         self.check(v, "Не давать Windows усыплять ядра во время игры", "unpark")
         v.addWidget(label("Меняет скрытую настройку плана электропитания и возвращает её после выхода из DCS. "
                           "Может убрать мелкие рывки; прирост кадров не обещаем.", "muted", True))
+        if perf.parking_needed():
+            v.addWidget(label("У вашего процессора X3D с двумя блоками ядер парковка держит игру на быстрых ядрах, поэтому здесь ничего не меняется.", None, True))
         if perf.failed:
             v.addWidget(label("Windows не дала изменить план электропитания: запустите Aptimizer от имени администратора.", None, True))
         self.check(v, "Ставить DCS высокий приоритет у видеокарты", "gpu_priority")

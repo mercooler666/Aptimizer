@@ -217,6 +217,7 @@ ROWS += (
     ('Ядра процессора: ', 'CPU cores: ', 'Ядра процесора: '),
     ('не усыплять во время игры', 'not parked during the game', 'не присипляти під час гри'),
     ('План питания уже подходящий, поэтому дело в скрытом параметре плана. Включите «Не давать Windows усыплять ядра во время игры» в разделе «Оптимизация → Процессор».', 'The power plan is already right, so a hidden plan setting is the cause. Turn on "Keep Windows from parking CPU cores during the game" in Optimization → Processor.', 'План живлення вже правильний, тож справа у прихованому параметрі плану. Увімкніть «Не давати Windows присипляти ядра під час гри» в розділі «Оптимізація → Процесор».'),
+    ('У вашего процессора X3D с двумя блоками ядер парковка держит игру на быстрых ядрах, поэтому здесь ничего не меняется.', 'Your X3D processor has two core blocks and parking keeps the game on the fast ones, so nothing is changed here.', 'У вашого процесора X3D два блоки ядер, і паркування тримає гру на швидких, тому тут нічого не змінюється.'),
 )
 
 for ru, en, uk in ROWS:
