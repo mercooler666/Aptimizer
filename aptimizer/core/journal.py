@@ -77,6 +77,62 @@ def entries() -> list[tuple[Path, dict]]:
     return out
 
 
+def set_registry(key: str, name: str, value) -> None:
+    """Значение в HKEY_CURRENT_USER; None — удалить (так было до изменения)."""
+    import winreg
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+        if value is None:
+            try:
+                winreg.DeleteValue(k, name)
+            except FileNotFoundError:
+                pass
+        else:
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, int(value))
+
+
+live_cfg = None          # настройки открытого приложения: их тоже надо вернуть, иначе они перезапишут файл
+
+
+def _undo_action(a: dict) -> None:
+    """Возвращает одно действие «Поиска проблем». Уже возвращённое или изменённое кем-то другим не трогает."""
+    kind = a["type"]
+    if kind == "option":
+        from . import luaedit, presets
+        opt, key = Path(a["file"]), tuple(a["key"])
+        text = presets._read(opt)
+        # DCS переписывает options.lua: возвращаем только своё значение и только если оно всё ещё наше
+        if luaedit.leaves(text, presets.SECTIONS).get(key) == a["new"] and a["old"] is not None:
+            presets._write(opt, luaedit.set_values(text, {key: a["old"]}))
+    elif kind == "registry":
+        import winreg
+        from . import system
+        if system._reg(winreg.HKEY_CURRENT_USER, a["key"], a["name"]) == a["new"]:
+            set_registry(a["key"], a["name"], a["old"])
+    elif kind == "power":
+        from . import system
+        if system.power_scheme()[0] == a["new"]:
+            system._run(["powercfg", "/setactive", a["old"]])
+            if system.power_scheme()[0] != a["old"]:
+                raise mymods.ModsError("Windows не вернула прежний план электропитания.")
+    elif kind == "setting":
+        from .config import Config
+        cfg = live_cfg or Config.load()
+        if getattr(cfg, a["name"]) == a["new"]:
+            setattr(cfg, a["name"], a["old"])
+            cfg.save()
+    elif kind == "stow":
+        from . import storage
+        src, dst = Path(a["to"]), Path(a["from"])
+        if src.exists():
+            storage.transfer(src, dst, move=True)
+        elif not dst.exists():
+            raise mymods.ModsError(f"Выключенный мод не найден: {src}")
+    elif kind == "library":
+        from .config import Config
+        from .modmanager import ModManager
+        ModManager(Config.load()).enable(a["target"], a["name"])
+
+
 def undo(folder: Path) -> None:
     mymods._guard()
     meta = json.loads((folder / "entry.json").read_text("utf-8"))
@@ -91,4 +147,12 @@ def undo(folder: Path) -> None:
             shutil.copy2(folder / f["copy"], path)
         else:
             path.unlink(missing_ok=True)
+    problems = []
+    for a in reversed(meta.get("actions", [])):
+        try:
+            _undo_action(a)
+        except Exception as e:  # noqa: BLE001 — остальные действия всё равно возвращаем
+            problems.append(str(e))
+    if problems:                        # запись остаётся: откат можно повторить
+        raise mymods.ModsError("Откатилось не всё:\n" + "\n".join(problems[:5]))
     (folder / "entry.json").replace(folder / "undone.json")       # копии остаются на диске

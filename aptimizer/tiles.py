@@ -230,6 +230,9 @@ def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
         p.fillPath(word, hole)
     elif key == "bolt":
         poly(13.5, 2, 4.5, 13.8, 11, 13.8, 10, 22, 19.5, 9.8, 13, 9.8)
+    elif key == "search":
+        p.strokePath(_circle(10.5, 10.5, 6.6), QPen(white, 2.6))
+        line(15.5, 15.5, 20.5, 20.5, 3.6)
     elif key == "trouble":
         p.strokePath(_circle(10, 10, 6.6), QPen(white, 2.6))
         line(15, 15, 20.5, 20.5, 3.6)
@@ -299,7 +302,7 @@ TINTS = {
 }
 GLYPH_TINT = {"login": "blue", "trash": "red", "download": "blue", "gear": "gray", "house": "blue", "hw": "purple", "brain": "pink",
               "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
-              "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
+              "gauge": "green", "monitor": "indigo", "bolt": "orange", "search": "blue", "game": "purple", "chat": "green", "light": "orange",
               "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",
               "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "tiktok": "black", "github": "black", "instagram": "insta", "youtube": "red", "smoke": "teal", "sound": "pink", "power": "green", "music": "red"}
 _ORDER = ("blue", "green", "orange", "purple", "teal", "indigo", "pink", "red")

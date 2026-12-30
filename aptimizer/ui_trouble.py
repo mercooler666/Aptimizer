@@ -4,7 +4,7 @@
 """Страница «Поиск проблем»: что мешает FPS, игре и VR и что с этим делать."""
 from __future__ import annotations
 
-from .core import troubleshoot
+from .core import fixes, journal, mymods, troubleshoot
 from .core.collect import scrub
 from .ui_common import *  # noqa: F403
 
@@ -28,7 +28,7 @@ class TroubleshootPage(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 24, 28, 24)
         v.setSpacing(12)
-        v.addLayout(page_header("Поиск проблем", "Разбор прошлого запуска DCS, настроек графики и ПК. Ничего не меняется."))
+        v.addLayout(page_header("Поиск проблем", "Разбор прошлого запуска DCS, настроек графики и ПК. Изменения — только по кнопке «Исправить»."))
         self.tabs = []
         for key, title in SYMPTOMS:
             b = QPushButton(title)
@@ -49,12 +49,97 @@ class TroubleshootPage(QWidget):
             b.clicked.connect(slot)
             h.addWidget(b)
         h.addStretch()
+        self.undo_button = QPushButton("Откатить")
+        self.undo_button.clicked.connect(self.undo)
+        h.addWidget(self.undo_button)
+        fix = QPushButton("Исправить")
+        fix.clicked.connect(self.fix)
+        h.addWidget(fix)
         again = QPushButton("Проверить снова")
         again.setObjectName("primary")
         again.clicked.connect(self.reload)
         h.addWidget(again)
         v.addLayout(h)
         self.stamp = ""
+        journal.live_cfg = cfg
+        self.result = ""             # итог последнего исправления, показывается над списком
+        self.undo_button.setEnabled(fixes.last() is not None)
+
+    def preview(self, steps: list) -> list[str]:
+        """Показывает, что именно изменится; возвращает выбранные шаги."""
+        d = QDialog(self)
+        d.setWindowTitle("Aptimizer")
+        d.resize(720, 460)
+        v = QVBoxLayout(d)
+        v.addWidget(label("Что изменится. Перед изменением сохраняется копия, всё можно откатить.", None, True))
+        sa, lay = scroll_list()
+        v.addWidget(sa, 1)
+        boxes = {}
+        for s in steps:
+            box = QCheckBox(s.title)
+            box.setChecked(s.default)
+            boxes[s.key] = box
+            lay.insertWidget(lay.count() - 1, box)
+            for line in s.changes:
+                text = _QLabel(tr(line[0]).format(**line[1]) if isinstance(line, tuple) else tr(line))
+                text.setTextFormat(Qt.PlainText)
+                text.setWordWrap(True)
+                text.setObjectName("desc")
+                lay.insertWidget(lay.count() - 1, text)
+        buttons = QDialogButtonBox()
+        buttons.addButton(tr("Исправить выбранное"), QDialogButtonBox.AcceptRole)
+        buttons.addButton(tr("Отмена"), QDialogButtonBox.RejectRole)
+        buttons.accepted.connect(d.accept)
+        buttons.rejected.connect(d.reject)
+        v.addWidget(buttons)
+        if d.exec() != QDialog.Accepted:
+            return []
+        return [k for k, box in boxes.items() if box.isChecked()]
+
+    def fix(self):
+        if self.busy:
+            return
+        if cleaner.dcs_running():
+            warn(self, "Сначала закройте DCS.")
+            return
+        steps = fixes.plan(self.cfg, self.items)
+        if not steps:
+            info(self, "Здесь нечего исправить автоматически — следуйте советам под каждой находкой.")
+            return
+        keys = self.preview(steps)
+        if not keys:
+            return
+        self.busy = True
+        self.status.setText("Исправляю…")
+
+        def work():
+            done, errors = fixes.apply(self.cfg, keys)
+            return fixes.recheck(self.cfg, done), errors
+
+        def finished(res, err):
+            self.busy = False
+            if err or res is None:
+                warn(self, tr(str(err)))
+            else:
+                words = {"gone": "проблема ушла", "still": "проблема осталась",
+                         "later": "проверится после следующего запуска DCS"}
+                lines = [f"{tr(s.title)}: {tr(words[state])}" for s, state in res[0]]
+                self.result = "\n".join(lines + [tr(e) for e in res[1]])
+            self.undo_button.setEnabled(fixes.last() is not None)
+            self.reload()
+        run_async(work, finished)
+
+    def undo(self):
+        last = fixes.last()
+        if not last or self.busy or not ask(self, "Вернуть всё, как было до последнего исправления?"):
+            return
+        try:
+            journal.undo(last[0])
+            self.result = tr("Исправление откачено.")
+        except (mymods.ModsError, OSError, ValueError) as e:
+            warn(self, tr(str(e)))
+        self.undo_button.setEnabled(fixes.last() is not None)
+        self.reload()
 
     def reload(self):
         if self.busy:
@@ -88,6 +173,8 @@ class TroubleshootPage(QWidget):
         text = tr("Найдено проблем: {n}").format(n=found)
         if self.stamp:
             text += " · " + tr("Лог от {t}").format(t=self.stamp)
+        if self.result:
+            text += "\n" + self.result
         self.status.setText(text)
         for f in items:
             row = QFrame()

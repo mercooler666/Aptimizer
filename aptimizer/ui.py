@@ -60,6 +60,7 @@ from . import startup
 from .ui_cinematic import CinematicPage
 from .ui_presets import PresetsPage
 from .ui_trouble import TroubleshootPage
+from .ui_search import SearchPage
 
 
 # ---------------------------------------------------------------- pages
@@ -949,6 +950,7 @@ _one = lambda key, glyph, name, hint: (name, 1, ((key, glyph, name, hint),))    
 GROUPS = (
     _one("dcs", "dcs", "DCS World", "Запустить DCS World: очистить кеш и поднять приоритет"),
     _one("mods", "apache", "Моды", "Все моды по авторам и категориям"),
+    _one("search", "search", "Search", "Найти моды DCS в интернете"),
     _one("optimize", "bolt", "Оптимизация", "Ускорить DCS и освободить место"),
     _one("service", "pulse", "Обслуживание", "Что случилось, проверки и ремонт"),
     _one("faq", "library", "FAQ по DCS", "Руководства по самолётам"),
@@ -1035,7 +1037,7 @@ class MainWindow(QWidget):
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
                       "controls": ControlsPage(self.cfg),
                       "presets": PresetsPage(self.cfg), "cinematic": CinematicPage(self.cfg), "boost": BoostPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
-                      "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg), "login": LoginPage()}
+                      "trouble": TroubleshootPage(self.cfg), "search": SearchPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg), "login": LoginPage()}
         for key in ui_devlog.KEYS:                 # у каждой карточки мода — вкладка Devlog
             if key in self.pages:
                 self.pages[key] = ui_devlog.Tabbed(self.pages[key], key)

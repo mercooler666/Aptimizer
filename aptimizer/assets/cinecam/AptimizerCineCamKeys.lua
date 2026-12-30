@@ -5,10 +5,11 @@
 local ok, err = pcall(function()
 	local lfs = require("lfs")
 	local dir = lfs.writedir() .. "Config/AptimizerCineCam/"
-	local KEYS = {
-		{"toggle", "Ctrl+[1]"}, {"next", "Ctrl+[2]"}, {"prev", "Ctrl+[3]"},
-		{"faster", "Ctrl+[4]"}, {"slower", "Ctrl+[5]"},
-	}
+	-- Alt+Num1..9 play a shot; the same with Shift is faster, with Ctrl slower; Alt+Num0 stops.
+	-- DCS hotkeys do not tell left and right modifiers apart.
+	local KEYS = {}
+	for n = 1, 9 do KEYS[#KEYS + 1] = {"key" .. n, "Alt+[" .. n .. "]", n} end
+	KEYS[#KEYS + 1] = {"stop", "Alt+[0]"}
 	local DCS = require("DCS")
 	local Window, Skin = require("Window"), require("Skin")
 	local count, tried = 0, false
@@ -29,17 +30,49 @@ local ok, err = pcall(function()
 		panel = Window.new(0, 0, 1, 1, "")
 		panel:setSkin(Skin.windowSkinChatMin())
 		panel:setSize(0, 0)
+		local function bind(key, text)
+			pcall(panel.addHotKeyCallback, panel, key, function() if my == gen then send(text) end end)
+		end
 		for _, k in ipairs(KEYS) do
-			local word = k[1]
-			local key = type(mine[word]) == "string" and mine[word] or k[2]
-			pcall(panel.addHotKeyCallback, panel, key, function() if my == gen then send(word) end end)
+			local name, n = k[1], k[3]
+			local key = type(mine[name]) == "string" and mine[name] or k[2]
+			bind(key, n and ("key " .. n) or name)
+			if n then
+				if not key:find("Shift", 1, true) then bind("Shift+" .. key, "faster " .. n) end
+				if not key:find("Ctrl", 1, true) then bind("Ctrl+" .. key, "slower " .. n) end
+			end
 		end
 		panel:setHasCursor(false)      -- a window kept visible for hotkeys must not bring the mouse cursor
 		panel:setVisible(true)
 	end
+	local nextNames, namesFailed = 0, false
+	-- nicknames of players for the launcher's target list: unit name <TAB> nickname
+	local function names()
+		local f = io.open(dir .. "cmd_list.txt", "rb")
+		if not f then return end
+		local asked = tonumber(f:read("*a") or ""); f:close()
+		if not asked or math.abs(os.time() - asked) > 5 then return end
+		local net = require("net")
+		local out = {}
+		for _, id in ipairs(net.get_player_list() or {}) do
+			local info = net.get_player_info(id)
+			local slot = info and tostring(info.slot or ""):match("^(%d+)")        -- "12_2" is the second seat
+			local unit = slot and DCS.getUnitProperty(slot, DCS.UNIT_NAME)
+			if unit and unit ~= "" then
+				out[#out + 1] = (tostring(unit):gsub("%c", " ")) .. "\t" .. (tostring(info.name):gsub("%c", " "))
+			end
+		end
+		local w = io.open(dir .. "players.txt", "wb")
+		if w then w:write(table.concat(out, "\n")); w:close() end
+	end
 	DCS.setUserCallbacks({
 		onSimulationStart = function() tried = false end,        -- changed keys apply at the next mission
 		onSimulationFrame = function()
+			if os.clock() >= nextNames then
+				nextNames = os.clock() + 2
+				local done, why = pcall(names)
+				if not done and not namesFailed then namesFailed = true; log.write("CINECAM", log.ERROR, "player names: " .. tostring(why)) end
+			end
 			if tried then return end
 			tried = true
 			local done, why = pcall(create)

@@ -19,6 +19,12 @@ Clean shader caches · manage mods · tidy Windows startup · tune cameras · ch
 
 </div>
 
+## New in 0.11.5
+
+- **Search**: a new icon on the home screen that finds DCS mods and tools on GitHub, with a button for searching DCS User Files in the browser.
+- **Fix** in the troubleshooter: shows what will change, keeps a backup, does not run while DCS is open, switches mods off instead of deleting them, and has **Undo**.
+- CineCam 1.3.0: a list of players and bots with filters, switch the camera to any of them or track them; new keys Alt+Num1…9 (Shift faster, Ctrl slower, Alt+Num0 stops); an F-15 drawing for placing points. Reinstall the camera and restart DCS. The target list does not work on servers that forbid object export.
+
 ## New in 0.11.4
 
 - **Cinematic** in Optimization: one button sets the graphics for filming videos (maximum textures, DLSS Ultra Performance, motion blur; depth of field and colour grading off), and one button puts it back.

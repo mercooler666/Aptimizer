@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import copy
 import math
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF
-from PySide6.QtGui import QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import QDoubleSpinBox, QFrame, QGridLayout, QListWidget, QScrollArea, QSizePolicy
+from PySide6.QtGui import QImage, QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import QDoubleSpinBox, QFrame, QGridLayout, QListWidget, QScrollArea, QSizePolicy, QStackedWidget
 
 from . import theme
 from .core import cinecam
@@ -18,12 +19,24 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QKeySequenceEdit
 
 from .ui_common import *  # noqa: F403
+from .ui_targets import TargetsView
 
-# силуэт F-15: (вперёд, вправо) и (вперёд, вверх), метры
-TOP = [(9.7, 0), (5, 1), (2, 1.8), (-3, 6.5), (-5, 6.5), (-4.5, 2.5), (-7, 2.2), (-9.5, 4.3), (-10, 4.3), (-9.5, 1.5)]
-TOP += [(f, -r) for f, r in reversed(TOP[1:])]
-SIDE = [(9.7, 0), (7, 0.8), (5, 1.7), (3.5, 1.7), (2, 1), (-5, 0.9), (-7.5, 3.6), (-9, 3.6), (-9, 0.6), (-9.7, 0.3),
-        (-9, -0.7), (-3, -1.2), (6, -0.8)]
+# чертёж F-15 (US Army, общественное достояние; как получен — tools_silhouette.py): края в метрах от центра
+_ART = Path(__file__).resolve().parent / "assets" / "cinecam"
+SILHOUETTE = {2: ("f15_top.png", 9.72, -9.72, -6.65, 6.65),       # вид сверху: вправо от -6.65 до 6.65
+              1: ("f15_side.png", 9.72, -9.72, 3.75, -1.15)}      # вид сбоку: сверху 3.75, снизу -1.15
+_art: dict = {}
+
+
+def _silhouette(axis: int, color: str) -> QImage:
+    if (axis, color) not in _art:
+        im = QImage(str(_ART / SILHOUETTE[axis][0])).convertToFormat(QImage.Format_ARGB32_Premultiplied)
+        p = QPainter(im)
+        p.setCompositionMode(QPainter.CompositionMode_SourceIn)
+        p.fillRect(im.rect(), QColor(color))
+        p.end()
+        _art[axis, color] = im
+    return _art[axis, color]
 
 
 class PathView(QWidget):
@@ -34,6 +47,7 @@ class PathView(QWidget):
         super().__init__()
         self.axis, self.title = axis, title
         self.shot, self.mark, self.drag, self.fit = None, None, None, None
+        self.close_up = False                  # крупно сам самолёт, а не вся траектория
         self.setMinimumSize(200, 100)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
@@ -43,7 +57,10 @@ class PathView(QWidget):
 
     def _fit(self):
         if self.drag is None or self.fit is None:      # во время перетаскивания масштаб не прыгает
-            pts = [(p[0], p[self.axis]) for p in self.shot["points"]] + [(12, 8), (-12, -8)]
+            if self.close_up:
+                pts = [(10.5, 7), (-10.5, -7)] if self.axis == 2 else [(10.5, 4.5), (-10.5, -2)]
+            else:
+                pts = [(p[0], p[self.axis]) for p in self.shot["points"]] + [(12, 8), (-12, -8)]
             x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
             y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
             k = min((self.width() - 30) / (x1 - x0), (self.height() - 36) / (y1 - y0))
@@ -75,11 +92,11 @@ class PathView(QWidget):
         if not self.shot:
             return
         self._fit()
-        body = QColor(C["text"])
-        body.setAlpha(80)
-        p.setBrush(body)
-        p.setPen(QPen(QColor(C["muted"]), 1))
-        p.drawPolygon(QPolygonF([self._to(f, c) for f, c in (TOP if self.axis == 2 else SIDE)]))
+        _name, nose, tail, first, second = SILHOUETTE[self.axis]
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.setOpacity(0.6)
+        p.drawImage(QRectF(self._to(tail, first), self._to(nose, second)), _silhouette(self.axis, C["text"]))
+        p.setOpacity(1.0)
         path = cinecam.Path3(self.shot["points"], self.shot["loop"], self.shot.get("smooth", 0.0))
         line = QPainterPath(self._to(path.dense[0][0], path.dense[0][self.axis]))
         for q in path.dense[1::4] + [path.dense[-1]]:
@@ -123,6 +140,18 @@ class PathView(QWidget):
 
     def mousePressEvent(self, e):
         if not self.shot or self.fit is None:
+            return
+        if e.button() == Qt.LeftButton and e.modifiers() & Qt.ControlModifier:    # точка интереса
+            f, c = self._from(e.position())
+            self.shot["aim"] = "aircraft"
+            if self.shot["loop"]:
+                center = list(self.shot["look"])
+                center[0], center[self.axis] = f, c
+                cinecam.move_center(self.shot, center)
+            else:
+                self.shot["look"][0], self.shot["look"][self.axis] = f, c
+                self.shot["look_end"] = list(self.shot["look"])
+            self.changed.emit()
             return
         hit = self._hit(e.position())
         if e.button() == Qt.RightButton:
@@ -333,8 +362,27 @@ class CineCamPage(QWidget):
         for w, stretch in ((self.top, 4), (self.side, 3), (self.speed, 3)):
             mid.addWidget(w, stretch)
             w.changed.connect(self.edited)
-        mid.addWidget(label("Тяните точки. Двойной щелчок — добавить, правый — убрать. Ромб — куда смотрит камера.", "muted", True))
-        root.addLayout(mid, 1)
+        self.close_up = QCheckBox("Крупно самолёт")
+        self.close_up.toggled.connect(self.zoom_aircraft)
+        mid.addWidget(self.close_up)
+        mid.addWidget(label("Тяните точки. Двойной щелчок — добавить, правый — убрать. Ромб — куда смотрит камера, Ctrl+щелчок ставит его.", "muted", True))
+        self.stack = QStackedWidget()
+        editors = QWidget()
+        editors.setLayout(mid)
+        mid.setContentsMargins(0, 0, 0, 0)
+        self.stack.addWidget(editors)
+        self.stack.addWidget(TargetsView(cfg))
+        self.tabs = [QPushButton("Траектория"), QPushButton("Цели")]
+        for i, b in enumerate(self.tabs):
+            b.clicked.connect(lambda _=False, i=i: self.show_tab(i))
+        column = QVBoxLayout()
+        tabs = QHBoxLayout()
+        tabs.addWidget(seg_bar(self.tabs))
+        tabs.addStretch()
+        column.addLayout(tabs)
+        column.addWidget(self.stack, 1)
+        self.tabs[0].setChecked(True)
+        root.addLayout(column, 1)
 
         # справа настройки и управление
         panel = QWidget()
@@ -451,11 +499,22 @@ class CineCamPage(QWidget):
         if cfg.user and cinecam.allowed() and cinecam.installed(cfg.user):
             self.store()                           # новые пресеты должны дойти до клавиш в DCS
 
+    def show_tab(self, index):
+        self.stack.setCurrentIndex(index)
+        for i, b in enumerate(self.tabs):
+            b.setChecked(i == index)
+
+    def zoom_aircraft(self, on):
+        for w in (self.top, self.side):
+            w.close_up, w.fit = on, None
+            w.update()
+
     # ---- горячие клавиши
     def show_keys(self):
         keys = cinecam.load_keys()
         self.keys_note.setText(tr("Свободная камера включается при пуске (если нет — F11).") + "\n" +
-                               "\n".join(f"{tr(name)}: {cinecam.shown(keys[a])}" for a, name, _ in cinecam.ACTIONS))
+                               tr("Пролёты 1–9: {a} … {b}. С Shift — быстрее, с Ctrl — медленнее. Стоп: {c}.").format(
+                                   a=cinecam.shown(keys["key1"]), b=cinecam.shown(keys["key9"]), c=cinecam.shown(keys["stop"])))
 
     def edit_keys(self):
         dialog = QDialog(self)
@@ -505,12 +564,19 @@ class CineCamPage(QWidget):
         self.rows = [i for i, s in enumerate(self.doc["shots"]) if s["cat"] == cat]
         self.list.blockSignals(True)
         self.list.clear()
-        for i in self.rows:
-            self.list.addItem(tr(self.doc["shots"][i]["name"]))
+        for n, i in enumerate(self.rows, 1):
+            self.list.addItem(self.listed(n, tr(self.doc["shots"][i]["name"])))
+        if self.doc.get("active", "") != cat:       # цифровые клавиши играют пролёты открытой категории
+            self.doc["active"] = cat
+            self.save_later.start()
         self.list.blockSignals(False)
         row = self.rows.index(index)
         self.list.setCurrentRow(row)
         self.select(row)
+
+    @staticmethod
+    def listed(n: int, name: str) -> str:
+        return f"{n}. {name}" if n <= 9 else name
 
     def pick_category(self, _=0):
         cat = self.cat.currentData()
@@ -554,7 +620,8 @@ class CineCamPage(QWidget):
         name = self.name.text().strip()
         if name and name != tr(s["name"]):
             s["name"] = name
-            self.list.item(self.rows.index(self.index)).setText(name)
+            row = self.rows.index(self.index)
+            self.list.item(row).setText(self.listed(row + 1, name))
         s["frame"] = cinecam.FRAMES[self.frame.currentIndex()]
         s["aim"] = cinecam.AIMS[self.aim.currentIndex()]
         s["duration"] = self.duration.value()
@@ -595,6 +662,9 @@ class CineCamPage(QWidget):
 
     def edited(self):
         self.stop_preview()
+        was, self.loading = self.loading, True      # Ctrl+щелчок меняет «куда смотрит»: список должен это знать
+        self.aim.setCurrentIndex(cinecam.AIMS.index(self.shot["aim"]))
+        self.loading = was
         self.show_center()
         for w in (self.top, self.side, self.speed):
             w.update()
@@ -691,7 +761,7 @@ class CineCamPage(QWidget):
             self.store()
             cinecam.command(user, "play", self.index + 1)
             if not cinecam.status(user):
-                info(self, "DCS сейчас не в миссии. Зайдите в кабину и нажмите ещё раз или Ctrl+Num 1.")
+                info(self, "DCS сейчас не в миссии. Зайдите в кабину и нажмите ещё раз или клавишу пролёта (Alt+Num 1–9).")
 
     def stop_dcs(self):
         user = self.cfg.user
