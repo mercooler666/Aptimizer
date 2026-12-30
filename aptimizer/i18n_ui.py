@@ -237,6 +237,45 @@ ROWS += (
     ('Камера доступна только VIP и администратору.', 'The camera is for VIP and admin only.', 'Камера доступна лише VIP та адміністратору.'),
 )
 
+ROWS += (
+    ('Автозапуск и фон', 'Startup and background', 'Автозапуск і фон'),
+    ('Что стартует вместе с Windows', 'What starts with Windows', 'Що запускається разом із Windows'),
+    ('Что запускается вместе с Windows. Ничего не удаляется: запись выключается и включается обратно. Изменения вступают в силу после кнопки «Применить».', 'What starts with Windows. Nothing is deleted: an entry is switched off and can be switched back on. Changes take effect after you press Apply.', 'Що запускається разом із Windows. Нічого не видаляється: запис вимикається і вмикається назад. Зміни набувають чинності після кнопки «Застосувати».'),
+    ('ОБРАТИТЕ ВНИМАНИЕ', 'NEEDS ATTENTION', 'ЗВЕРНІТЬ УВАГУ'),
+    ('МОЖНО ОТКЛЮЧИТЬ', 'SAFE TO DISABLE', 'МОЖНА ВИМКНУТИ'),
+    ('НА ВАШЕ УСМОТРЕНИЕ', 'YOUR CHOICE', 'НА ВАШ РОЗСУД'),
+    ('НЕ ТРОГАТЬ', 'BETTER LEAVE ON', 'НЕ ЧІПАТИ'),
+    ('Похоже на прокси-сеть: через ваш интернет может идти чужой трафик. Если не ставили сами, удалите программу.', "Looks like a proxy network: other people's traffic may go through your connection. If you did not install it, remove the program.", 'Схоже на проксі-мережу: через ваш інтернет може йти чужий трафік. Якщо не ставили самі, видаліть програму.'),
+    ('Программа останется, просто не будет запускаться сама.', 'The program stays, it just will not start by itself.', 'Програма залишиться, просто не запускатиметься сама.'),
+    ('Отключите, если не нужна сразу после включения ПК.', 'Switch it off if you do not need it right after boot.', 'Вимкніть, якщо не потрібна одразу після ввімкнення ПК.'),
+    ('Нужна для защиты, видео, звука, VR или джойстиков.', 'Needed for security, video, sound, VR or joysticks.', 'Потрібна для захисту, відео, звуку, VR або джойстиків.'),
+    ('Без него игры Riot не запустятся, пока он не включён снова и ПК не перезагружен.', 'Riot games will not start without it until it is switched back on and the PC is restarted.', 'Без нього ігри Riot не запустяться, доки його не ввімкнено знову й ПК не перезавантажено.'),
+    ('реестр, только для вас', 'registry, your account', 'реєстр, лише для вас'),
+    ('реестр, для всех', 'registry, all users', 'реєстр, для всіх'),
+    ('папка автозагрузки', 'Startup folder', 'тека автозавантаження'),
+    ('папка автозагрузки, для всех', 'Startup folder, all users', 'тека автозавантаження, для всіх'),
+    ('планировщик задач', 'Task Scheduler', 'планувальник завдань'),
+    ('Вернуть всё', 'Undo all', 'Повернути все'),
+    ('Вернуть всё, что вы меняли здесь, как было', 'Put back everything you changed here', 'Повернути все, що ви тут змінювали'),
+    ('Применить', 'Apply', 'Застосувати'),
+    ('Обновить', 'Refresh', 'Оновити'),
+    ('Читаю автозапуск…', 'Reading startup entries…', 'Читаю автозапуск…'),
+    ('Ошибка проверки: {err}', 'Check failed: {err}', 'Помилка перевірки: {err}'),
+    ('Задачи планировщика прочитать не удалось.', 'Could not read the scheduled tasks.', 'Не вдалося прочитати завдання планувальника.'),
+    ('Включено в автозапуске: {on} из {all}', 'Enabled at startup: {on} of {all}', 'Увімкнено в автозапуску: {on} з {all}'),
+    ('сейчас запущено, около {mb} МБ', 'running now, about {mb} MB', 'зараз запущено, близько {mb} МБ'),
+    ('Удалить программу…', 'Uninstall…', 'Видалити програму…'),
+    ('Открыть список программ Windows', 'Open the Windows list of installed apps', 'Відкрити список програм Windows'),
+    ('Применить ({n})', 'Apply ({n})', 'Застосувати ({n})'),
+    ('Эти записи лучше не отключать: {names}. Всё равно отключить?', 'These are better left on: {names}. Disable anyway?', 'Ці записи краще не вимикати: {names}. Усе одно вимкнути?'),
+    ('Возвращать нечего: всё уже как было.', 'Nothing to undo: everything is as it was.', 'Повертати нічого: усе вже як було.'),
+    ('Вернуть как было: {names}?', 'Put back as it was: {names}?', 'Повернути як було: {names}?'),
+    ('Применяю… Windows может спросить разрешение администратора.', 'Applying… Windows may ask for administrator permission.', 'Застосовую… Windows може запитати дозвіл адміністратора.'),
+    ('Не получилось: {err}', 'Did not work: {err}', 'Не вийшло: {err}'),
+    ('Не удалось изменить: {names}. Подтвердите запрос администратора и попробуйте снова.', 'Could not change: {names}. Confirm the administrator prompt and try again.', 'Не вдалося змінити: {names}. Підтвердьте запит адміністратора й спробуйте ще раз.'),
+    ('Готово. Изменения подействуют после перезагрузки или следующего входа в Windows.', 'Done. Changes take effect after a restart or your next Windows sign-in.', 'Готово. Зміни подіють після перезавантаження або наступного входу у Windows.'),
+)
+
 for ru, en, uk in ROWS:
     EN.setdefault(ru, en)
     UK.setdefault(ru, uk)

@@ -6,7 +6,7 @@
 
 **Launcher and optimizer for DCS World on Windows — built with VR pilots in mind.**
 
-Clean shader caches · manage mods · tune cameras · check integrity · find what eats your FPS
+Clean shader caches · manage mods · tidy Windows startup · tune cameras · check integrity · find what eats your FPS
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB)
@@ -18,6 +18,10 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 <img src="docs/home.png" alt="Aptimizer home screen">
 
 </div>
+
+## New in 0.11.3
+
+- **Startup and background** in Maintenance: see what starts with Windows, switch off what you do not need and put it back with one button. Nothing is deleted.
 
 ## New in 0.9.61
 
@@ -151,6 +155,7 @@ A grid of mods: hover one to see its thumbnail, click to open it, tick several t
 - **ReShade** — downloads the official setup from reshade.me, checks its signature and opens it for DCS. Removal keeps copies of everything.
 
 ### 🩺 Diagnostics
+- **Startup and background** — registry Run entries, Startup folders and logon or boot tasks in one list, sorted into *safe to disable*, *your choice* and *better leave on*, with a warning for known proxy agents. Changes apply only after you press Apply; system-wide entries ask for administrator permission.
 - **Troubleshooter** — reads `dcs.log`, `options.lua` and PC checks to point out FPS, game and VR problems.
 - **System** — VR software, active OpenXR runtime, Windows gaming settings and hardware.
 - **Integrity check** — an estimate from signs of changed files. It is not the real check: only a server gives the answer.
@@ -195,7 +200,7 @@ build.bat
 - The weather widget is on by default and can be turned off in Settings. While it is on, your IP address goes to ipwho.is to find the city, and the rounded coordinates go to open-meteo.com for the forecast.
 - User name, PC name, IP addresses, e-mails and MAC addresses are removed from the report.
 - API keys are encrypted with Windows DPAPI and readable only by your Windows account.
-- Aptimizer changes files in your DCS folders when you use mods, presets, control import, DLL swapping, camera settings, repair, ReShade or confirmed AI changes. Copies are kept in `Backups`. Keep your own backup of anything you cannot afford to lose.
+- Aptimizer changes files in your DCS folders when you use mods, presets, control import, DLL swapping, camera settings, Windows startup entries, repair, ReShade or confirmed AI changes. Copies are kept in `Backups`. Keep your own backup of anything you cannot afford to lose.
 
 ## Disclaimer
 Unofficial community tool. Not affiliated with or endorsed by Eagle Dynamics, NVIDIA or Meta. DCS World is a trademark of its owner.

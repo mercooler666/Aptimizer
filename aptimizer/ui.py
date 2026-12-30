@@ -47,6 +47,7 @@ from .ui_extra import BoomPage, SmokePage
 from .ui_hub import ApachePage, GarlandPage
 from .ui_catalog import ModsPage
 from .ui_optimize import AdvicePage, OptimizePage, ask_mode
+from .ui_autostart import AutostartPage
 from .ui_service import ServicePage, WhatPage
 from .ui_docs import DocsPage
 from .ui_settings import SettingsPage
@@ -970,7 +971,7 @@ GROUPS = (
 SECTION_NAMES = {"mods": "Моды", "optimize": "Оптимизация", "service": "Обслуживание", "settings": "Настройки"}
 UP = {**dict.fromkeys(("apache", "liveries", "modsaved", "modlib"), "mods"),
       **dict.fromkeys(("advice", "clean", "game", "boost", "presets", "dlss", "reshade"), "optimize"),
-      **dict.fromkeys(("what", "trouble", "ai", "chat", "diag", "monitor", "ic", "repair", "controls", "dev"), "service"),
+      **dict.fromkeys(("what", "trouble", "ai", "chat", "diag", "monitor", "ic", "repair", "controls", "dev", "autostart"), "service"),
       **dict.fromkeys(("updates", "login"), "settings"),
       **dict.fromkeys(("phone_f15", "phone_mig29", "phone_tf51", "pixel", "rah66", "an225", "cinecam", "garlands",
                        "emptyhangar", "smoke", "sonicboom", "tbirds", "anarchist", "cocacola"), "mods")}
@@ -1026,7 +1027,7 @@ class MainWindow(QWidget):
         self.current = "home"
         self.last: dict[str, str] = {}       # какое приложение группы открывали последним
 
-        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": ModsPage(self.cfg), "optimize": OptimizePage(), "advice": AdvicePage(self.cfg), "service": ServicePage(), "what": WhatPage(self.cfg), "faq": DocsPage(self.cfg), "apache": ApachePage(self.cfg), "garlands": GarlandPage(self.cfg), **{k: MyModPage(self.cfg, k) for k in ("lights_su25", "lights_fa18c", "lights_mig29", "lights_superhornet")}, "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "phone_tf51": MyModPage(self.cfg, "tf51"), "pixel": MyModPage(self.cfg, "pixel"), "rah66": MyModPage(self.cfg, "rah66"), "an225": MyModPage(self.cfg, "an225"), "tbirds": MyModPage(self.cfg, "tbirds"), "anarchist": MyModPage(self.cfg, "anarchist"), "cocacola": MyModPage(self.cfg, "cocacola"),
+        self.pages = {"updates": UpdatesPage(self.cfg), "clean": CleanPage(self.cfg), "dev": DevPage(self.cfg), "ic": ICPage(self.cfg), "repair": RepairPage(self.cfg), "reshade": ReShadePage(self.cfg), "chat": ChatPage(self.cfg), "monitor": MonitorPage(self.cfg), "smoke": SmokePage(self.cfg), "sonicboom": BoomPage(self.cfg), "mods": ModsPage(self.cfg), "optimize": OptimizePage(), "advice": AdvicePage(self.cfg), "service": ServicePage(), "autostart": AutostartPage(), "what": WhatPage(self.cfg), "faq": DocsPage(self.cfg), "apache": ApachePage(self.cfg), "garlands": GarlandPage(self.cfg), **{k: MyModPage(self.cfg, k) for k in ("lights_su25", "lights_fa18c", "lights_mig29", "lights_superhornet")}, "modsaved": SavedModsPage(self.cfg), "modlib": LibraryPage(self.cfg), "phone_f15": MyModPage(self.cfg, "f15"), "phone_mig29": MyModPage(self.cfg, "mig29"), "phone_tf51": MyModPage(self.cfg, "tf51"), "pixel": MyModPage(self.cfg, "pixel"), "rah66": MyModPage(self.cfg, "rah66"), "an225": MyModPage(self.cfg, "an225"), "tbirds": MyModPage(self.cfg, "tbirds"), "anarchist": MyModPage(self.cfg, "anarchist"), "cocacola": MyModPage(self.cfg, "cocacola"),
                       "lights_f15": MyModPage(self.cfg, "lights_f15"), "lights_c130": MyModPage(self.cfg, "lights_c130"),
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),

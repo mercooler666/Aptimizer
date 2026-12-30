@@ -238,6 +238,12 @@ def _glyph(p: QPainter, key: str, hole: QColor = QColor(30, 30, 34)) -> None:
     elif key == "pulse":
         p.strokePath(_chain(2.5, 13, 7, 13, 9.5, 5, 14, 20, 16.5, 13, 21.5, 13),
                      QPen(white, 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    elif key == "power":
+        ring = QPainterPath()
+        ring.arcMoveTo(QRectF(4, 4.5, 16, 16), 125)
+        ring.arcTo(QRectF(4, 4.5, 16, 16), 125, 290)
+        p.strokePath(ring, QPen(white, 2.6, Qt.SolidLine, Qt.RoundCap))
+        line(12, 3, 12, 11.5, 2.6)
     elif key == "download":
         line(12, 4, 12, 15, 2.6)
         line(7.5, 11, 12, 15.5, 2.6)
@@ -295,7 +301,7 @@ GLYPH_TINT = {"login": "blue", "trash": "red", "download": "blue", "gear": "gray
               "apache": "green", "mods": "blue", "livery": "orange", "library": "indigo", "camera": "gray", "video": "red",
               "gauge": "green", "monitor": "indigo", "bolt": "orange", "game": "purple", "chat": "green", "light": "orange",
               "plane": "teal", "shield": "green", "pulse": "pink", "search": "gray", "tools": "gray", "wrench": "gray",
-              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "tiktok": "black", "github": "black", "instagram": "insta", "youtube": "red", "smoke": "teal", "sound": "pink", "music": "red"}
+              "folder": "teal", "gator": "green", "code": "indigo", "sliders": "gray", "vr": "purple", "tiktok": "black", "github": "black", "instagram": "insta", "youtube": "red", "smoke": "teal", "sound": "pink", "power": "green", "music": "red"}
 _ORDER = ("blue", "green", "orange", "purple", "teal", "indigo", "pink", "red")
 
 
