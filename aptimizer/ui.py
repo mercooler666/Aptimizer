@@ -1456,7 +1456,7 @@ class MainWindow(QWidget):
         run_async(lambda: dcsrun.launch(cfg.user, cfg.game, cfg), done)
 
     def open_veamusic(self):
-        """Плеер есть — запускаем, нет — предлагаем скачать. Только VIP и администратору."""
+        """Плеер есть — запускаем, нет — предлагаем скачать."""
         if not veamusic.allowed():                       # значок мог остаться с прошлого входа
             PremiumDialog(self, lambda: self.go("login")).exec()
             return
