@@ -30,9 +30,9 @@ def _cache_file(repo: str):
     return data_dir() / f"release_{via}{repo.replace('/', '_')}.json"
 
 
-def expire() -> None:
+def expire(repo: str = "") -> None:
     """Кнопка «Проверить обновления»: ответ спрашиваем заново, но прежний остаётся на случай отсутствия сети."""
-    for f in data_dir().glob("release_*.json"):
+    for f in [_cache_file(repo)] if repo else data_dir().glob("release_*.json"):
         try:
             data = json.loads(f.read_text("utf-8"))
             data["time"] = 0

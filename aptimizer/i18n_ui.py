@@ -276,6 +276,30 @@ ROWS += (
     ('Готово. Изменения подействуют после перезагрузки или следующего входа в Windows.', 'Done. Changes take effect after a restart or your next Windows sign-in.', 'Готово. Зміни подіють після перезавантаження або наступного входу у Windows.'),
 )
 
+ROWS += (
+    ('Ультра-графика для съёмки роликов', 'Ultra graphics for filming videos', 'Ультра-графіка для зйомки роликів'),
+    ('Графика DCS для съёмки роликов. DCS должен быть закрыт.', 'DCS graphics for filming videos. DCS must be closed.', 'Графіка DCS для зйомки роликів. DCS має бути закрита.'),
+    ('Текстуры кабины, самолётов и земли', 'Cockpit, aircraft and terrain textures', 'Текстури кабіни, літаків і землі'),
+    ('максимум', 'maximum', 'максимум'),
+    ('Дальность, тени, вода, облака, отражения', 'Visibility, shadows, water, clouds, reflections', 'Дальність, тіні, вода, хмари, відбиття'),
+    ('как в пресете Ultra', 'as in the Ultra preset', 'як у пресеті Ultra'),
+    ('Размытие в движении', 'Motion blur', 'Розмиття в русі'),
+    ('высокое', 'high', 'високе'),
+    ('Глубина резкости', 'Depth of field', 'Глибина різкості'),
+    ('Цветокоррекция', 'Colour grading', 'Корекція кольору'),
+    ('выключена', 'off', 'вимкнена'),
+    ('Сила размытия', 'Blur strength', 'Сила розмиття'),
+    ('Нужна видеокарта NVIDIA RTX, расход видеопамяти большой. Это настройки для видео: в VR размытие в движении может укачивать.', 'Needs an NVIDIA RTX card and a lot of video memory. These are settings for video: in VR motion blur can cause sickness.', 'Потрібна відеокарта NVIDIA RTX, витрата відеопам’яті велика. Це налаштування для відео: у VR розмиття в русі може заколисувати.'),
+    ('Включить Cinematic', 'Enable Cinematic', 'Увімкнути Cinematic'),
+    ('Не найдены настройки DCS: проверьте папки игры и Saved Games в Настройках.', 'DCS settings not found: check the game and Saved Games folders in Settings.', 'Налаштування DCS не знайдено: перевірте теки гри та Saved Games у Налаштуваннях.'),
+    ('Cinematic уже включён.', 'Cinematic is already on.', 'Cinematic уже ввімкнено.'),
+    ('Изменится настроек: {0}', 'Settings to change: {0}', 'Зміниться налаштувань: {0}'),
+)
+
+ROWS += (
+    ('Обновляю Aptimizer до версии {v}…', 'Updating Aptimizer to version {v}…', 'Оновлюю Aptimizer до версії {v}…'),
+)
+
 for ru, en, uk in ROWS:
     EN.setdefault(ru, en)
     UK.setdefault(ru, uk)

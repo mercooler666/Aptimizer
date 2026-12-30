@@ -19,6 +19,12 @@ Clean shader caches · manage mods · tidy Windows startup · tune cameras · ch
 
 </div>
 
+## New in 0.11.4
+
+- **Cinematic** in Optimization: one button sets the graphics for filming videos (maximum textures, DLSS Ultra Performance, motion blur; depth of field and colour grading off), and one button puts it back.
+- Aptimizer checks for an update before it opens and installs it right away. Without a network it opens as usual.
+- VeaMusic 0.8.0 plays the songs of an installed osu!; the player opens for everyone, whatever an old sign-in left behind.
+
 ## New in 0.11.3
 
 - **Startup and background** in Maintenance: see what starts with Windows, switch off what you do not need and put it back with one button. Nothing is deleted.
@@ -171,7 +177,7 @@ A grid of mods: hover one to see its thumbnail, click to open it, tick several t
 </div>
 
 ## Updates
-At startup Aptimizer checks for a newer release, downloads it, checks the SHA-256, replaces the program files and restarts — unless DCS is running. Turn this off in Settings; the button at the bottom of the side menu then offers the update. Your backups stay in place.
+Before it opens, Aptimizer checks for a newer release, downloads it, checks the SHA-256, replaces the program files and restarts. Program updates cannot be switched off. Without a network, while DCS runs, or after three failed installs of the same version the program opens as usual. Your backups stay in place.
 
 ## Getting started
 

@@ -199,11 +199,17 @@ ULTRA = {
 }
 
 
-def ultra_template(game: Path | None) -> dict[tuple, str]:
+def cinematic_template(game: Path | None, blur: int = 2) -> dict[tuple, str]:
+    """Для съёмки роликов: Ultra, DLSS Ultra Performance и размытие; без глубины резкости и цветокоррекции."""
+    return ultra_template(game, {**ULTRA, "DLSS_PerfQuality": "4", "motionBlur": "2", "motionBlurAmount": str(blur),
+                                 "DOF": "0", "ColorGradingLUT": "0"})
+
+
+def ultra_template(game: Path | None, wanted: dict[str, str] | None = None) -> dict[tuple, str]:
     """Берутся только ключи и значения, которые есть в optionsDb.lua этой версии игры."""
     from . import fps                          # fps сам использует этот модуль
     db, out = fps.load_db(game), {}
-    for key, value in ULTRA.items():
+    for key, value in (wanted or ULTRA).items():
         item = db.get(key)
         if not item:
             continue

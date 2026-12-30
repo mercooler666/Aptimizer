@@ -32,7 +32,8 @@ LINK = ("$l = Join-Path ([Environment]::GetFolderPath('Desktop')) 'VeaMusic.lnk'
 
 
 def allowed() -> bool:
-    return gate.allows(releases.need(REPO), REPO)
+    # плеер бесплатен для всех: старый уровень «vip» из кэша не должен его закрывать
+    return gate.allows(gate.NEED.get(gate.MODS.get(REPO, ""), "basic"), REPO)
 
 
 def target() -> Path:

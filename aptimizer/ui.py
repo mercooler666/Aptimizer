@@ -56,6 +56,8 @@ from .core import shortcut
 from .ui_mods import LibraryPage, SavedModsPage
 from .ui_monitor import MonitorPage
 from .ui_mymods import MyModPage
+from . import startup
+from .ui_cinematic import CinematicPage
 from .ui_presets import PresetsPage
 from .ui_trouble import TroubleshootPage
 
@@ -970,7 +972,7 @@ GROUPS = (
 # из какого раздела открыта страница: сверху кнопка «назад»
 SECTION_NAMES = {"mods": "Моды", "optimize": "Оптимизация", "service": "Обслуживание", "settings": "Настройки"}
 UP = {**dict.fromkeys(("apache", "liveries", "modsaved", "modlib"), "mods"),
-      **dict.fromkeys(("advice", "clean", "game", "boost", "presets", "dlss", "reshade"), "optimize"),
+      **dict.fromkeys(("advice", "clean", "game", "boost", "presets", "dlss", "reshade", "cinematic"), "optimize"),
       **dict.fromkeys(("what", "trouble", "ai", "chat", "diag", "monitor", "ic", "repair", "controls", "dev", "autostart"), "service"),
       **dict.fromkeys(("updates", "login"), "settings"),
       **dict.fromkeys(("phone_f15", "phone_mig29", "phone_tf51", "pixel", "rah66", "an225", "cinecam", "garlands",
@@ -1032,7 +1034,7 @@ class MainWindow(QWidget):
                       "lights_m2000": MyModPage(self.cfg, "lights_m2000"),
                       "liveries": LiveriesPage(self.cfg), "cinecam": CineCamPage(self.cfg), "emptyhangar": HangarModPage(self.cfg),
                       "controls": ControlsPage(self.cfg),
-                      "presets": PresetsPage(self.cfg), "boost": BoostPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
+                      "presets": PresetsPage(self.cfg), "cinematic": CinematicPage(self.cfg), "boost": BoostPage(self.cfg), "game": GameModePage(self.cfg), "dlss": DlssPage(self.cfg),
                       "trouble": TroubleshootPage(self.cfg), "diag": DiagPage(self.cfg), "ai": AiPage(self.cfg), "settings": SettingsPage(self.cfg), "login": LoginPage()}
         for key in ui_devlog.KEYS:                 # у каждой карточки мода — вкладка Devlog
             if key in self.pages:
@@ -1572,6 +1574,8 @@ def run():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setWindowIcon(logo.icon())
+    if not startup.update_gate(app):          # сначала обновление, потом сама программа
+        return
     global _win
     _win = MainWindow()
     _win.show()
