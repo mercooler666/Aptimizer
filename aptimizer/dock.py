@@ -41,7 +41,7 @@ class Dock(QWidget):
         if "veamusic" not in keys:
             if len([k for k in keys if k in self.apps]) >= LIMIT:
                 return
-            keys.insert(keys.index("settings") if "settings" in keys else len(keys), "veamusic")
+            keys.append("veamusic")
         self.cfg.dock, self.cfg.dock_music = keys, True
         self.cfg.save()
 

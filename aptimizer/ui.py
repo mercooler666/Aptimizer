@@ -1017,7 +1017,7 @@ class MainWindow(QWidget):
         self.setWindowFlags(chrome.FLAGS)                    # своя «рамка» вместо серой строки Windows
         self.setMouseTracking(True)
         self.setMinimumSize(1010, 720)
-        self.resize(1280, 840)
+        self.resize(1010, 840)
         self.cfg = Config.load()
         i18n.set_lang(self.cfg.lang)
         theme.apply(QApplication.instance(), self.cfg.theme)

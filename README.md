@@ -99,7 +99,7 @@ Clean shader caches · manage mods · tune cameras · check integrity · find wh
 ## New in 0.9.10
 
 - **Winter mode:** falling snow and snow piles over the window; switch it off in Settings.
-- **Weather widget** (off by default): the city is found from your IP address.
+- **Weather widget** (on by default, can be turned off in Settings): the city is found from your IP address.
 - **iOS-style app icons** that follow the dark and light theme.
 - **Monitoring** redesigned in the style of macOS: load rings and cards.
 
@@ -192,7 +192,7 @@ build.bat
 
 ## Privacy and safety
 - AI features are off until you use them. The AI assistant sends your question with DCS settings and log errors to the provider you chose.
-- The weather widget works only if you turn it on. Then your IP address goes to ipwho.is to find the city, and the rounded coordinates go to open-meteo.com for the forecast.
+- The weather widget is on by default and can be turned off in Settings. While it is on, your IP address goes to ipwho.is to find the city, and the rounded coordinates go to open-meteo.com for the forecast.
 - User name, PC name, IP addresses, e-mails and MAC addresses are removed from the report.
 - API keys are encrypted with Windows DPAPI and readable only by your Windows account.
 - Aptimizer changes files in your DCS folders when you use mods, presets, control import, DLL swapping, camera settings, repair, ReShade or confirmed AI changes. Copies are kept in `Backups`. Keep your own backup of anything you cannot afford to lose.

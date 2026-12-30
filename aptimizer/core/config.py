@@ -61,7 +61,28 @@ def _copy_old_backups(kind: str, dest: Path) -> None:
                 pass
 
 
-UI_VERSION = 2
+UI_VERSION = 3
+
+# Вид главной из коробки: значки по местам [столбец от середины, ряд от низа], два виджета, плеер только в Dock.
+LOOK_HIDDEN = ("veamusic",)
+LOOK_ITEMS = ("dcs", "mods", "optimize", "service", "faq",
+              ("Aldo Apache", ("apache", "phone_f15", "phone_mig29", "phone_tf51", "pixel", "rah66", "cinecam",
+                               "garlands", "emptyhangar", "smoke", "sonicboom")),
+              ("Ливреи", ("liveries", "tbirds", "anarchist", "cocacola")),
+              "settings", "tiktok", "instagram", "youtube", "github")
+LOOK_CELLS = {"dcs": (-3.5, 0), "folder:Aldo Apache": (-2.5, 0), "folder:Ливреи": (-1.5, 0), "settings": (-0.5, 0),
+              "tiktok": (0.5, 0), "instagram": (1.5, 0), "youtube": (2.5, 0), "faq": (3.5, 0),
+              "mods": (-3.5, 1), "optimize": (-2.5, 1), "github": (2.5, 1), "service": (3.5, 1)}
+# x = 10000: виджет прижат к правому краю при любой ширине окна
+LOOK_WIDGETS = ({"type": "system", "x": 14, "y": 0, "s": 0.7, "items": ["cpu", "ram", "disk", "gpu", "down", "up"],
+                 "rows": True, "every": 2000},
+                {"type": "weather", "x": 10000, "y": 0, "s": 1.27})
+
+
+def look_order() -> dict:
+    """Новая копия раскладки: её меняют, образец остаётся."""
+    items = [i if isinstance(i, str) else {"name": i[0], "apps": list(i[1])} for i in LOOK_ITEMS]
+    return {"items": items, "cells": {k: list(v) for k, v in LOOK_CELLS.items()}, "low": 1}
 
 
 @dataclass
@@ -139,11 +160,17 @@ class Config:
             except (OSError, ValueError):
                 pass
         if first:
+            cfg.apply_look()
             cfg.ui_v, cfg.dock_updates = UI_VERSION, True     # значка обновлений в Dock не нужна
-        elif cfg.ui_v < UI_VERSION:                  # один раз после обновления: новая главная и Dock
-            cfg.dock, cfg.home_order, cfg.home_hidden = list(DOCK), {}, []
-            cfg.menu_enabled, cfg.menu_hidden, cfg.ui_v = False, True, UI_VERSION
-            cfg.dock_updates = True
+        elif cfg.ui_v < UI_VERSION:                  # один раз после обновления: общий вид главной и Dock
+            try:                                     # прежняя раскладка остаётся в копии
+                shutil.copy2(f, f.with_name("config_before_look.json"))
+            except OSError:
+                pass
+            if cfg.ui_v < 2:                         # до 0.10: прежние скрытые ярлыки и боковое меню
+                cfg.home_hidden, cfg.menu_enabled, cfg.menu_hidden = [], False, True
+            cfg.apply_look()
+            cfg.ui_v, cfg.dock_updates = UI_VERSION, True
         if cfg.lang_v < 1 or cfg.lang not in ("en", "ru", "uk"):
             cfg.lang, cfg.lang_v = "en", 1
         if cfg.ai_v < 1:
@@ -176,6 +203,16 @@ class Config:
             elif cfg.user_dir:
                 cfg.storage_dir = str(Path(cfg.user_dir).parent / "Aptimizer_Mods_Storage")
         return cfg
+
+    def apply_look(self) -> None:
+        """Главная, Dock и виджеты как из коробки. Убранные пользователем ярлыки не возвращаются."""
+        self.home_order = look_order()
+        self.home_hidden = sorted({*self.home_hidden, *LOOK_HIDDEN})
+        self.dock, self.dock_music = list(DOCK), False
+        ours = {w["type"] for w in LOOK_WIDGETS}
+        kept = [w for w in self.widgets if isinstance(w, dict) and w.get("type") not in ours]
+        self.widgets = json.loads(json.dumps(LOOK_WIDGETS)) + kept
+        self.weather_widget = True
 
     def save(self) -> None:
         (data_dir() / "config.json").write_text(

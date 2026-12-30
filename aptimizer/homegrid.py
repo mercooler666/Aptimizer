@@ -161,11 +161,13 @@ class FolderTile(tiles.GlassTile):
         dark = theme.NAME == "dark"
         p.fillPath(shape, QColor(255, 255, 255, 62 if hot else 40) if dark else QColor(20, 24, 34, 60 if hot else 38))
         p.strokePath(shape, QPen(QColor(255, 255, 255, 150), 1.2))
-        mini = int((self.side - 16) / 3)
-        for i, glyph in enumerate(self.glyphs[:9]):
+        n = 2 if len(self.glyphs) <= 4 else 3                    # до четырёх приложений значки крупнее
+        gap, edge = 3, round(self.side * 0.09)
+        mini = int((self.side - 2 * edge - (n - 1) * gap) / n)
+        start = (self.side - n * mini - (n - 1) * gap) / 2
+        for i, glyph in enumerate(self.glyphs[:n * n]):
             pm = tiles.icon_pixmap(glyph, mini, False, self.devicePixelRatioF())
-            step = mini + 3
-            p.drawPixmap(QPointF(box.x() + 5 + (i % 3) * step - 8, box.y() + 5 + (i // 3) * step - 8), pm)
+            p.drawPixmap(QPointF(box.x() + start + (i % n) * (mini + gap) - 8, box.y() + start + (i // n) * (mini + gap) - 8), pm)
         self.draw_caption(p, hot)
 
 

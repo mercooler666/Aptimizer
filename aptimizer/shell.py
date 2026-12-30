@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QAbstractButton, QFrame, QGridLayout, QHBoxLayout,
 from PySide6.QtGui import QPolygonF
 from PySide6.QtGui import QPainterPath
 from . import homegrid, wallpaper, logo, theme, tiles
+from .core.config import LOOK_HIDDEN, look_order
 from .i18n import tr
 from .ui_common import QLabel, QPushButton, ask, info, label, run_async, warn
 
@@ -593,10 +594,11 @@ class Home(QWidget):
     def restore(self):
         """Заводские ярлыки: всё убранное возвращается, папки и Dock — как после установки."""
         self.close_folder()
-        self.cfg.home_hidden = []
+        self.cfg.home_hidden = list(LOOK_HIDDEN)
         self.cfg.dock, self.cfg.dock_music = type(self.cfg)().dock, False
-        self.cells = {}
-        self.commit(homegrid.default_layout(self.groups, self.locked))
+        order = look_order()
+        self.cells = order["cells"]
+        self.commit(homegrid.load(self.groups, order, [*LOOK_HIDDEN, *self.locked]))
         if self.dock:
             self.dock.offer()
             self.dock.update()
